@@ -1,0 +1,10 @@
+# Known Limitations
+
+1. **No Saved History or Accounts (By Design)**: All session state resides in browser memory only. Refreshing or closing the tab clears the current brief and questions.
+2. **External AI Dependency**: Extraction depends on the Google Gemini API (`gemini-3.8-flash`). If Gemini is unavailable, overloaded (`503`), or rate-limited (`429`), BriefReady returns an explicit error and does not fabricate analysis.
+3. **Quote Matching Does Not Guarantee Semantic Perfection**: As noted in the Round 1 proposal, verifying that a phrase appears verbatim does not by itself prove every nuance was understood. Negation protection covers explicit exclusion patterns (`no`, `not`, `without`, `not required`, `avoid`, `do not include`), whereas implicit exclusions (e.g., `"payments will happen in cash on delivery"`) or sarcasm can still be misread.
+4. **Contradiction Detection Scope**: Deterministic Python rules reliably catch conflicting page counts, single-page vs. separate-page requests, and direct inclusion-vs.-exclusion conflicts on the same feature. Other semantic conflicts (e.g., incompatible deadlines or conflicting technical platforms) rely on Gemini proposing a `CandidateContradiction` with exact quotes from the text.
+5. **Single Reply Turn at a Time**: The Client Reply Loop updates the current session state from one pasted reply at a time; it does not maintain a full threaded multi-message chat archive.
+6. **Predefined Checklists Cover Three Project Types**: Website, Mobile App, and Design Project checklists cover common freelance intake decisions, so niche domains (e.g., hardware/embedded systems or legal compliance projects) may require manual edits in the brief.
+7. **Cold-Start Latency on Free-Tier Hosting**: Render free-tier instances sleep after inactivity and may take 30–60 seconds to wake up on the first request.
+8. **English-Focused Vague-Term & Negation Rules**: Curated vague-term and negation patterns are authored in English; non-English or mixed-language requests are less reliably verified.

@@ -1,0 +1,1170 @@
+[
+  {
+    "id": "demo-bakery-website",
+    "title": "Bakery Website",
+    "description": "Classic vague client request with concrete scope, vague style/deadline, and an explicit exclusion.",
+    "projectType": "website",
+    "requestText": "Build a modern website for my bakery with a menu page and online inquiry form as soon as possible. No online payment is required.",
+    "analysis": {
+      "original_request": "Build a modern website for my bakery with a menu page and online inquiry form as soon as possible. No online payment is required.",
+      "project_type": "website",
+      "confirmed": [
+        {
+          "id": "req-1",
+          "category": "deliverable",
+          "checklist_key": null,
+          "summary": "Website",
+          "status": "Confirmed",
+          "quote": "website",
+          "span": {
+            "start": 15,
+            "end": 22,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Directly supported by an exact quote in the request.",
+          "evidence_source": "original",
+          "clarification_question": null
+        },
+        {
+          "id": "req-2",
+          "category": "context",
+          "checklist_key": null,
+          "summary": "Client business is a bakery",
+          "status": "Confirmed",
+          "quote": "for my bakery",
+          "span": {
+            "start": 23,
+            "end": 36,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Directly supported by an exact quote in the request.",
+          "evidence_source": "original",
+          "clarification_question": null
+        },
+        {
+          "id": "req-3",
+          "category": "feature",
+          "checklist_key": "pages",
+          "summary": "Menu page",
+          "status": "Confirmed",
+          "quote": "menu page",
+          "span": {
+            "start": 44,
+            "end": 53,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Directly supported by an exact quote in the request.",
+          "evidence_source": "original",
+          "clarification_question": null
+        }
+      ],
+      "unclear": [
+        {
+          "id": "req-4",
+          "category": "feature",
+          "checklist_key": "features",
+          "summary": "Online inquiry form",
+          "status": "Unclear",
+          "quote": "online inquiry form",
+          "span": {
+            "start": 58,
+            "end": 77,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Blocked from Confirmed due to contradiction (Conflicting requirement (online)): One part of the request asks for this feature while another part excludes it.",
+          "evidence_source": "original",
+          "clarification_question": "Your request says both \"online inquiry form\" and \"No online payment is required.\" — which one should we follow?"
+        },
+        {
+          "id": "req-5",
+          "category": "exclusion",
+          "checklist_key": "constraints",
+          "summary": "No online payment required",
+          "status": "Unclear",
+          "quote": "No online payment is required.",
+          "span": {
+            "start": 99,
+            "end": 129,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": true,
+          "reason": "Blocked from Confirmed due to contradiction (Conflicting requirement (online)): One part of the request asks for this feature while another part excludes it.",
+          "evidence_source": "original",
+          "clarification_question": "Your request says both \"online inquiry form\" and \"No online payment is required.\" — which one should we follow?"
+        },
+        {
+          "id": "req-6",
+          "category": "style",
+          "checklist_key": null,
+          "summary": "Design style",
+          "status": "Unclear",
+          "quote": "modern",
+          "span": {
+            "start": 8,
+            "end": 14,
+            "source": "original"
+          },
+          "vague_terms": [
+            "modern"
+          ],
+          "is_exclusion": false,
+          "reason": "'modern' is subjective and can mean very different visual styles to client and developer.",
+          "evidence_source": "original",
+          "clarification_question": "Can you share 2 or 3 websites or designs whose look and feel you consider modern?"
+        },
+        {
+          "id": "req-7",
+          "category": "date",
+          "checklist_key": "deadline",
+          "summary": "Target timeline",
+          "status": "Unclear",
+          "quote": "as soon as possible",
+          "span": {
+            "start": 78,
+            "end": 97,
+            "source": "original"
+          },
+          "vague_terms": [
+            "as soon as possible"
+          ],
+          "is_exclusion": false,
+          "reason": "'as soon as possible' does not specify an actual launch date or milestone.",
+          "evidence_source": "original",
+          "clarification_question": "What exact calendar date do you need this completed or launched by?"
+        }
+      ],
+      "missing": [
+        {
+          "id": "missing-1",
+          "category": "feature",
+          "checklist_key": "content",
+          "summary": "Who provides text, photos, or media assets is not stated.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Content preparation delays timelines and changes whether copywriting/design is in scope.",
+          "evidence_source": "checklist",
+          "clarification_question": "Who will provide the text copy, photos, logo, and other media assets?"
+        },
+        {
+          "id": "missing-2",
+          "category": "budget",
+          "checklist_key": "budget",
+          "summary": "No project budget or price range is stated.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Determines feasible scope, customisation depth, and technical approach.",
+          "evidence_source": "checklist",
+          "clarification_question": "What budget range have you allocated for this project?"
+        },
+        {
+          "id": "missing-3",
+          "category": "responsibility",
+          "checklist_key": "responsibilities",
+          "summary": "Client vs. builder responsibilities (setup, accounts, approvals, maintenance) are not defined.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Clarifies ownership of third-party accounts, approvals, and ongoing tasks.",
+          "evidence_source": "checklist",
+          "clarification_question": "Who will handle account setup, hosting/publishing credentials, reviews, and post-launch updates?"
+        },
+        {
+          "id": "missing-4",
+          "category": "feature",
+          "checklist_key": "definition_of_done",
+          "summary": "How completion will be reviewed and approved ('definition of done') is missing.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Prevents late scope disputes by agreeing on clear sign-off criteria upfront.",
+          "evidence_source": "checklist",
+          "clarification_question": "What needs to be true for you to consider the project finished and ready for sign-off?"
+        }
+      ],
+      "needs_review": [],
+      "contradictions": [
+        {
+          "id": "contradiction-incl-excl-1",
+          "topic": "Conflicting requirement (online)",
+          "quote_a": "online inquiry form",
+          "span_a": {
+            "start": 58,
+            "end": 77,
+            "source": "original"
+          },
+          "quote_b": "No online payment is required.",
+          "span_b": {
+            "start": 99,
+            "end": 129,
+            "source": "original"
+          },
+          "explanation": "One part of the request asks for this feature while another part excludes it.",
+          "resolved": false
+        }
+      ],
+      "brief_fields": [
+        {
+          "key": "project_overview",
+          "label": "Project & Context",
+          "value": "Website; Client business is a bakery",
+          "is_confirmed": true
+        },
+        {
+          "key": "pages",
+          "label": "Pages / Structure",
+          "value": "Menu page",
+          "is_confirmed": true
+        },
+        {
+          "key": "features",
+          "label": "Confirmed Features",
+          "value": "Menu page",
+          "is_confirmed": true
+        },
+        {
+          "key": "constraints",
+          "label": "Constraints & Exclusions",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "content",
+          "label": "Content & Media Ownership",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "deadline",
+          "label": "Target Deadline",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "budget",
+          "label": "Budget",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "responsibilities",
+          "label": "Responsibilities",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "definition_of_done",
+          "label": "Definition of Done",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        }
+      ],
+      "deliverables_checklist": [
+        {
+          "id": "deliv-1",
+          "label": "Website",
+          "quote": "website",
+          "checked": true,
+          "evidence_source": "original"
+        },
+        {
+          "id": "deliv-2",
+          "label": "Menu page",
+          "quote": "menu page",
+          "checked": true,
+          "evidence_source": "original"
+        }
+      ],
+      "client_questions": [
+        {
+          "id": "q-1",
+          "priority": "Scope",
+          "priority_rank": 1,
+          "question": "Your message mentions both \"online inquiry form\" and \"No online payment is required.\" (Conflicting requirement (online)). Which one should we follow?",
+          "reason": "Resolves a direct contradiction in scope: One part of the request asks for this feature while another part excludes it.",
+          "related_checklist_key": null,
+          "source_status": "Unclear"
+        },
+        {
+          "id": "q-2",
+          "priority": "Scope",
+          "priority_rank": 1,
+          "question": "Your request says both \"online inquiry form\" and \"No online payment is required.\" — which one should we follow?",
+          "reason": "Blocked from Confirmed due to contradiction (Conflicting requirement (online)): One part of the request asks for this feature while another part excludes it.",
+          "related_checklist_key": "features",
+          "source_status": "Unclear"
+        },
+        {
+          "id": "q-3",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "What exact calendar date do you need this completed or launched by?",
+          "reason": "'as soon as possible' does not specify an actual launch date or milestone.",
+          "related_checklist_key": "deadline",
+          "source_status": "Unclear"
+        },
+        {
+          "id": "q-4",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "Who will provide the text copy, photos, logo, and other media assets?",
+          "reason": "Content preparation delays timelines and changes whether copywriting/design is in scope.",
+          "related_checklist_key": "content",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-5",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "What budget range have you allocated for this project?",
+          "reason": "Determines feasible scope, customisation depth, and technical approach.",
+          "related_checklist_key": "budget",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-6",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "Who will handle account setup, hosting/publishing credentials, reviews, and post-launch updates?",
+          "reason": "Clarifies ownership of third-party accounts, approvals, and ongoing tasks.",
+          "related_checklist_key": "responsibilities",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-7",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "What needs to be true for you to consider the project finished and ready for sign-off?",
+          "reason": "Prevents late scope disputes by agreeing on clear sign-off criteria upfront.",
+          "related_checklist_key": "definition_of_done",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-8",
+          "priority": "Style and Polish",
+          "priority_rank": 3,
+          "question": "Can you share 2 or 3 websites or designs whose look and feel you consider modern?",
+          "reason": "'modern' is subjective and can mean very different visual styles to client and developer.",
+          "related_checklist_key": null,
+          "source_status": "Unclear"
+        }
+      ],
+      "highlights": [
+        {
+          "start": 8,
+          "end": 14,
+          "status": "Unclear",
+          "label": "Design style",
+          "quote": "modern"
+        },
+        {
+          "start": 15,
+          "end": 22,
+          "status": "Confirmed",
+          "label": "Website",
+          "quote": "website"
+        },
+        {
+          "start": 23,
+          "end": 36,
+          "status": "Confirmed",
+          "label": "Client business is a bakery",
+          "quote": "for my bakery"
+        },
+        {
+          "start": 44,
+          "end": 53,
+          "status": "Confirmed",
+          "label": "Menu page",
+          "quote": "menu page"
+        },
+        {
+          "start": 58,
+          "end": 77,
+          "status": "Contradiction",
+          "label": "Conflicting requirement (online)",
+          "quote": "online inquiry form"
+        },
+        {
+          "start": 78,
+          "end": 97,
+          "status": "Unclear",
+          "label": "Target timeline",
+          "quote": "as soon as possible"
+        },
+        {
+          "start": 99,
+          "end": 129,
+          "status": "Contradiction",
+          "label": "Conflicting requirement (online)",
+          "quote": "No online payment is required."
+        }
+      ]
+    }
+  },
+  {
+    "id": "demo-mobile-app",
+    "title": "Mobile Application",
+    "description": "Clinic booking app with clear platforms and core feature, plus vague scope/timeline wording.",
+    "projectType": "mobile_app",
+    "requestText": "Create a simple mobile app for our clinic on iOS and Android so patients can book appointments quickly.",
+    "analysis": {
+      "original_request": "Create a simple mobile app for our clinic on iOS and Android so patients can book appointments quickly.",
+      "project_type": "mobile_app",
+      "confirmed": [
+        {
+          "id": "req-1",
+          "category": "deliverable",
+          "checklist_key": null,
+          "summary": "Mobile application",
+          "status": "Confirmed",
+          "quote": "mobile app",
+          "span": {
+            "start": 16,
+            "end": 26,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Directly supported by an exact quote in the request.",
+          "evidence_source": "original",
+          "clarification_question": null
+        },
+        {
+          "id": "req-2",
+          "category": "context",
+          "checklist_key": null,
+          "summary": "For a clinic",
+          "status": "Confirmed",
+          "quote": "for our clinic",
+          "span": {
+            "start": 27,
+            "end": 41,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Directly supported by an exact quote in the request.",
+          "evidence_source": "original",
+          "clarification_question": null
+        },
+        {
+          "id": "req-3",
+          "category": "constraint",
+          "checklist_key": "platforms",
+          "summary": "iOS and Android platforms",
+          "status": "Confirmed",
+          "quote": "iOS and Android",
+          "span": {
+            "start": 45,
+            "end": 60,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Directly supported by an exact quote in the request.",
+          "evidence_source": "original",
+          "clarification_question": null
+        },
+        {
+          "id": "req-4",
+          "category": "feature",
+          "checklist_key": "features",
+          "summary": "Patient appointment booking",
+          "status": "Confirmed",
+          "quote": "book appointments",
+          "span": {
+            "start": 77,
+            "end": 94,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Directly supported by an exact quote in the request.",
+          "evidence_source": "original",
+          "clarification_question": null
+        }
+      ],
+      "unclear": [
+        {
+          "id": "req-5",
+          "category": "style",
+          "checklist_key": "features",
+          "summary": "Simple scope / UX",
+          "status": "Unclear",
+          "quote": "simple",
+          "span": {
+            "start": 9,
+            "end": 15,
+            "source": "original"
+          },
+          "vague_terms": [
+            "simple"
+          ],
+          "is_exclusion": false,
+          "reason": "'simple' could refer to visual minimalism or reduced functionality.",
+          "evidence_source": "original",
+          "clarification_question": "By 'simple', do you mean a clean visual layout, or only a minimal set of features?"
+        },
+        {
+          "id": "req-6",
+          "category": "date",
+          "checklist_key": "deadline",
+          "summary": "Delivery speed",
+          "status": "Unclear",
+          "quote": "quickly",
+          "span": {
+            "start": 95,
+            "end": 102,
+            "source": "original"
+          },
+          "vague_terms": [
+            "quickly"
+          ],
+          "is_exclusion": false,
+          "reason": "'quickly' does not give a measurable timeline (days, weeks, or a target date).",
+          "evidence_source": "original",
+          "clarification_question": "What specific target date or number of weeks do you have in mind?"
+        }
+      ],
+      "missing": [
+        {
+          "id": "missing-1",
+          "category": "feature",
+          "checklist_key": "screens",
+          "summary": "Specific screens and user flows in the mobile app are missing.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Screen count and navigation flows define the core product scope.",
+          "evidence_source": "checklist",
+          "clarification_question": "What are the main screens and user flows needed in the app (e.g., onboarding, home feed, profile, settings)?"
+        },
+        {
+          "id": "missing-2",
+          "category": "feature",
+          "checklist_key": "content",
+          "summary": "Who provides text, photos, or media assets is not stated.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Content preparation delays timelines and changes whether copywriting/design is in scope.",
+          "evidence_source": "checklist",
+          "clarification_question": "Who will provide the text copy, photos, logo, and other media assets?"
+        },
+        {
+          "id": "missing-3",
+          "category": "budget",
+          "checklist_key": "budget",
+          "summary": "No project budget or price range is stated.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Determines feasible scope, customisation depth, and technical approach.",
+          "evidence_source": "checklist",
+          "clarification_question": "What budget range have you allocated for this project?"
+        },
+        {
+          "id": "missing-4",
+          "category": "responsibility",
+          "checklist_key": "responsibilities",
+          "summary": "Client vs. builder responsibilities (setup, accounts, approvals, maintenance) are not defined.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Clarifies ownership of third-party accounts, approvals, and ongoing tasks.",
+          "evidence_source": "checklist",
+          "clarification_question": "Who will handle account setup, hosting/publishing credentials, reviews, and post-launch updates?"
+        },
+        {
+          "id": "missing-5",
+          "category": "feature",
+          "checklist_key": "definition_of_done",
+          "summary": "How completion will be reviewed and approved ('definition of done') is missing.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Prevents late scope disputes by agreeing on clear sign-off criteria upfront.",
+          "evidence_source": "checklist",
+          "clarification_question": "What needs to be true for you to consider the project finished and ready for sign-off?"
+        }
+      ],
+      "needs_review": [],
+      "contradictions": [],
+      "brief_fields": [
+        {
+          "key": "project_overview",
+          "label": "Project & Context",
+          "value": "Mobile application; For a clinic",
+          "is_confirmed": true
+        },
+        {
+          "key": "platforms",
+          "label": "Target Platforms",
+          "value": "iOS and Android platforms",
+          "is_confirmed": true
+        },
+        {
+          "key": "screens",
+          "label": "Screens / User Flows",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "features",
+          "label": "Confirmed Features",
+          "value": "Patient appointment booking",
+          "is_confirmed": true
+        },
+        {
+          "key": "constraints",
+          "label": "Constraints & Exclusions",
+          "value": "iOS and Android platforms",
+          "is_confirmed": true
+        },
+        {
+          "key": "content",
+          "label": "Content & Media Ownership",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "deadline",
+          "label": "Target Deadline",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "budget",
+          "label": "Budget",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "responsibilities",
+          "label": "Responsibilities",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "definition_of_done",
+          "label": "Definition of Done",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        }
+      ],
+      "deliverables_checklist": [
+        {
+          "id": "deliv-1",
+          "label": "Mobile application",
+          "quote": "mobile app",
+          "checked": true,
+          "evidence_source": "original"
+        },
+        {
+          "id": "deliv-2",
+          "label": "Patient appointment booking",
+          "quote": "book appointments",
+          "checked": true,
+          "evidence_source": "original"
+        }
+      ],
+      "client_questions": [
+        {
+          "id": "q-1",
+          "priority": "Scope",
+          "priority_rank": 1,
+          "question": "What are the main screens and user flows needed in the app (e.g., onboarding, home feed, profile, settings)?",
+          "reason": "Screen count and navigation flows define the core product scope.",
+          "related_checklist_key": "screens",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-2",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "What specific target date or number of weeks do you have in mind?",
+          "reason": "'quickly' does not give a measurable timeline (days, weeks, or a target date).",
+          "related_checklist_key": "deadline",
+          "source_status": "Unclear"
+        },
+        {
+          "id": "q-3",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "Who will provide the text copy, photos, logo, and other media assets?",
+          "reason": "Content preparation delays timelines and changes whether copywriting/design is in scope.",
+          "related_checklist_key": "content",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-4",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "What budget range have you allocated for this project?",
+          "reason": "Determines feasible scope, customisation depth, and technical approach.",
+          "related_checklist_key": "budget",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-5",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "Who will handle account setup, hosting/publishing credentials, reviews, and post-launch updates?",
+          "reason": "Clarifies ownership of third-party accounts, approvals, and ongoing tasks.",
+          "related_checklist_key": "responsibilities",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-6",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "What needs to be true for you to consider the project finished and ready for sign-off?",
+          "reason": "Prevents late scope disputes by agreeing on clear sign-off criteria upfront.",
+          "related_checklist_key": "definition_of_done",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-7",
+          "priority": "Style and Polish",
+          "priority_rank": 3,
+          "question": "By 'simple', do you mean a clean visual layout, or only a minimal set of features?",
+          "reason": "'simple' could refer to visual minimalism or reduced functionality.",
+          "related_checklist_key": "features",
+          "source_status": "Unclear"
+        }
+      ],
+      "highlights": [
+        {
+          "start": 9,
+          "end": 15,
+          "status": "Unclear",
+          "label": "Simple scope / UX",
+          "quote": "simple"
+        },
+        {
+          "start": 16,
+          "end": 26,
+          "status": "Confirmed",
+          "label": "Mobile application",
+          "quote": "mobile app"
+        },
+        {
+          "start": 27,
+          "end": 41,
+          "status": "Confirmed",
+          "label": "For a clinic",
+          "quote": "for our clinic"
+        },
+        {
+          "start": 45,
+          "end": 60,
+          "status": "Confirmed",
+          "label": "iOS and Android platforms",
+          "quote": "iOS and Android"
+        },
+        {
+          "start": 77,
+          "end": 94,
+          "status": "Confirmed",
+          "label": "Patient appointment booking",
+          "quote": "book appointments"
+        },
+        {
+          "start": 95,
+          "end": 102,
+          "status": "Unclear",
+          "label": "Delivery speed",
+          "quote": "quickly"
+        }
+      ]
+    }
+  },
+  {
+    "id": "demo-design-project",
+    "title": "Design Project",
+    "description": "Logo and Figma wireframes request with missing asset counts, deadline, and budget.",
+    "projectType": "design_project",
+    "requestText": "Design a clean brand logo and Figma wireframes for our coffee shop landing page.",
+    "analysis": {
+      "original_request": "Design a clean brand logo and Figma wireframes for our coffee shop landing page.",
+      "project_type": "design_project",
+      "confirmed": [
+        {
+          "id": "req-1",
+          "category": "deliverable",
+          "checklist_key": "design_deliverables",
+          "summary": "Brand logo",
+          "status": "Confirmed",
+          "quote": "brand logo",
+          "span": {
+            "start": 15,
+            "end": 25,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Directly supported by an exact quote in the request.",
+          "evidence_source": "original",
+          "clarification_question": null
+        },
+        {
+          "id": "req-2",
+          "category": "deliverable",
+          "checklist_key": "design_deliverables",
+          "summary": "Figma wireframes",
+          "status": "Confirmed",
+          "quote": "Figma wireframes",
+          "span": {
+            "start": 30,
+            "end": 46,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Directly supported by an exact quote in the request.",
+          "evidence_source": "original",
+          "clarification_question": null
+        },
+        {
+          "id": "req-3",
+          "category": "context",
+          "checklist_key": null,
+          "summary": "For a coffee shop",
+          "status": "Confirmed",
+          "quote": "for our coffee shop",
+          "span": {
+            "start": 47,
+            "end": 66,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Directly supported by an exact quote in the request.",
+          "evidence_source": "original",
+          "clarification_question": null
+        },
+        {
+          "id": "req-4",
+          "category": "feature",
+          "checklist_key": "target_screens_or_assets",
+          "summary": "Landing page design",
+          "status": "Confirmed",
+          "quote": "landing page",
+          "span": {
+            "start": 67,
+            "end": 79,
+            "source": "original"
+          },
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Directly supported by an exact quote in the request.",
+          "evidence_source": "original",
+          "clarification_question": null
+        }
+      ],
+      "unclear": [
+        {
+          "id": "req-5",
+          "category": "style",
+          "checklist_key": null,
+          "summary": "Visual style",
+          "status": "Unclear",
+          "quote": "clean",
+          "span": {
+            "start": 9,
+            "end": 14,
+            "source": "original"
+          },
+          "vague_terms": [
+            "clean"
+          ],
+          "is_exclusion": false,
+          "reason": "'clean' describes a subjective visual preference without concrete layout criteria.",
+          "evidence_source": "original",
+          "clarification_question": "Can you share reference examples that show the visual style you have in mind?"
+        }
+      ],
+      "missing": [
+        {
+          "id": "missing-1",
+          "category": "constraint",
+          "checklist_key": "constraints",
+          "summary": "Technical constraints (platforms, stack, hosting, or exclusions) are not specified.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Technical constraints and exclusions shape architecture before work starts.",
+          "evidence_source": "checklist",
+          "clarification_question": "Are there any technical constraints, required platforms, integrations, or features that should be excluded?"
+        },
+        {
+          "id": "missing-2",
+          "category": "date",
+          "checklist_key": "deadline",
+          "summary": "No concrete launch date or timeline is stated.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Determines scheduling, capacity, and whether phased delivery is required.",
+          "evidence_source": "checklist",
+          "clarification_question": "What specific calendar date do you need this completed or launched by?"
+        },
+        {
+          "id": "missing-3",
+          "category": "budget",
+          "checklist_key": "budget",
+          "summary": "No project budget or price range is stated.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Determines feasible scope, customisation depth, and technical approach.",
+          "evidence_source": "checklist",
+          "clarification_question": "What budget range have you allocated for this project?"
+        },
+        {
+          "id": "missing-4",
+          "category": "responsibility",
+          "checklist_key": "responsibilities",
+          "summary": "Client vs. builder responsibilities (setup, accounts, approvals, maintenance) are not defined.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Clarifies ownership of third-party accounts, approvals, and ongoing tasks.",
+          "evidence_source": "checklist",
+          "clarification_question": "Who will handle account setup, hosting/publishing credentials, reviews, and post-launch updates?"
+        },
+        {
+          "id": "missing-5",
+          "category": "feature",
+          "checklist_key": "definition_of_done",
+          "summary": "How completion will be reviewed and approved ('definition of done') is missing.",
+          "status": "Missing",
+          "quote": null,
+          "span": null,
+          "vague_terms": [],
+          "is_exclusion": false,
+          "reason": "Prevents late scope disputes by agreeing on clear sign-off criteria upfront.",
+          "evidence_source": "checklist",
+          "clarification_question": "What needs to be true for you to consider the project finished and ready for sign-off?"
+        }
+      ],
+      "needs_review": [],
+      "contradictions": [],
+      "brief_fields": [
+        {
+          "key": "project_overview",
+          "label": "Project & Context",
+          "value": "Brand logo; Figma wireframes; For a coffee shop",
+          "is_confirmed": true
+        },
+        {
+          "key": "design_deliverables",
+          "label": "Design Deliverables & Formats",
+          "value": "Brand logo; Figma wireframes",
+          "is_confirmed": true
+        },
+        {
+          "key": "target_screens_or_assets",
+          "label": "Screens / Assets Count",
+          "value": "Landing page design",
+          "is_confirmed": true
+        },
+        {
+          "key": "features",
+          "label": "Confirmed Features",
+          "value": "Landing page design",
+          "is_confirmed": true
+        },
+        {
+          "key": "constraints",
+          "label": "Constraints & Exclusions",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "content",
+          "label": "Content & Media Ownership",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "deadline",
+          "label": "Target Deadline",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "budget",
+          "label": "Budget",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "responsibilities",
+          "label": "Responsibilities",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        },
+        {
+          "key": "definition_of_done",
+          "label": "Definition of Done",
+          "value": "To be confirmed",
+          "is_confirmed": false
+        }
+      ],
+      "deliverables_checklist": [
+        {
+          "id": "deliv-1",
+          "label": "Brand logo",
+          "quote": "brand logo",
+          "checked": true,
+          "evidence_source": "original"
+        },
+        {
+          "id": "deliv-2",
+          "label": "Figma wireframes",
+          "quote": "Figma wireframes",
+          "checked": true,
+          "evidence_source": "original"
+        },
+        {
+          "id": "deliv-3",
+          "label": "Landing page design",
+          "quote": "landing page",
+          "checked": true,
+          "evidence_source": "original"
+        }
+      ],
+      "client_questions": [
+        {
+          "id": "q-1",
+          "priority": "Scope",
+          "priority_rank": 1,
+          "question": "Are there any technical constraints, required platforms, integrations, or features that should be excluded?",
+          "reason": "Technical constraints and exclusions shape architecture before work starts.",
+          "related_checklist_key": "constraints",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-2",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "What specific calendar date do you need this completed or launched by?",
+          "reason": "Determines scheduling, capacity, and whether phased delivery is required.",
+          "related_checklist_key": "deadline",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-3",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "What budget range have you allocated for this project?",
+          "reason": "Determines feasible scope, customisation depth, and technical approach.",
+          "related_checklist_key": "budget",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-4",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "Who will handle account setup, hosting/publishing credentials, reviews, and post-launch updates?",
+          "reason": "Clarifies ownership of third-party accounts, approvals, and ongoing tasks.",
+          "related_checklist_key": "responsibilities",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-5",
+          "priority": "Time and Cost",
+          "priority_rank": 2,
+          "question": "What needs to be true for you to consider the project finished and ready for sign-off?",
+          "reason": "Prevents late scope disputes by agreeing on clear sign-off criteria upfront.",
+          "related_checklist_key": "definition_of_done",
+          "source_status": "Missing"
+        },
+        {
+          "id": "q-6",
+          "priority": "Style and Polish",
+          "priority_rank": 3,
+          "question": "Can you share reference examples that show the visual style you have in mind?",
+          "reason": "'clean' describes a subjective visual preference without concrete layout criteria.",
+          "related_checklist_key": null,
+          "source_status": "Unclear"
+        }
+      ],
+      "highlights": [
+        {
+          "start": 9,
+          "end": 14,
+          "status": "Unclear",
+          "label": "Visual style",
+          "quote": "clean"
+        },
+        {
+          "start": 15,
+          "end": 25,
+          "status": "Confirmed",
+          "label": "Brand logo",
+          "quote": "brand logo"
+        },
+        {
+          "start": 30,
+          "end": 46,
+          "status": "Confirmed",
+          "label": "Figma wireframes",
+          "quote": "Figma wireframes"
+        },
+        {
+          "start": 47,
+          "end": 66,
+          "status": "Confirmed",
+          "label": "For a coffee shop",
+          "quote": "for our coffee shop"
+        },
+        {
+          "start": 67,
+          "end": 79,
+          "status": "Confirmed",
+          "label": "Landing page design",
+          "quote": "landing page"
+        }
+      ]
+    }
+  }
+]

@@ -1,24 +1,21 @@
-import { FileCheck2, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 
 export default function Header({ hasSessionData, onClearSession }) {
   return (
     <header className="border-b border-slate-200 bg-slate-900 text-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-3">
-          <div
-            className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-500 text-slate-950 shadow-sm"
-            aria-hidden="true"
-          >
-            <FileCheck2 className="h-6 w-6" />
+        <div className="flex flex-col gap-1.5">
+          <div className="inline-flex w-fit items-center rounded-xl bg-white px-3 py-1.5 shadow-sm">
+            <img
+              src="/briefready-logo.svg"
+              alt="BriefReady"
+              className="h-7 w-auto sm:h-8"
+            />
           </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
-              BriefReady
-            </h1>
-            <p className="text-xs text-slate-300 sm:text-sm">
-              Clear on what was said. Honest about what was not.
-            </p>
-          </div>
+          <h1 className="sr-only">BriefReady</h1>
+          <p className="text-xs text-slate-300 sm:text-sm">
+            Clear on what was said. Honest about what was not.
+          </p>
         </div>
 
         {hasSessionData && (

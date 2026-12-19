@@ -39,11 +39,15 @@ _ACCEPTANCE_CRITERIA_RE = re.compile(
     r"acceptance\s+test(?:s|ing)?|"
     r"user\s+acceptance|uat|"
     r"sign[\s-]off|signed[\s-]off|"
+    r"(?:is|will\s+be)\s+(?:considered\s+)?(?:complete|done|finished|ready)\s+(?:when|once|after)|"
     r"considered\s+(?:complete|done|finished)|"
     r"marked\s+(?:complete|done)|"
+    r"(?:must|should)\s+pass\s+all\s+[\w\s]{0,30}tests?|"
+    r"accepted\s+(?:when|once|after)\s+(?:approval|all)|"
     r"(?:launch|handover|completion)\s+criteria|"
     r"launch\s+checklist|"
     r"(?:final|client|written)\s+approval|"
+    r"(?:we|client|you)\s+approve\s+(?:the\s+)?(?:final\s+)?(?:website|site|app|design|deliverables?|work|build)|"
     r"(?:approve|approved)\s+(?:before|prior\s+to)\s+(?:launch|handover|release|going\s+live)|"
     r"upon\s+(?:client\s+)?approval"
     r")\b",
@@ -115,12 +119,79 @@ def has_explicit_acceptance_criteria(text: str | None) -> bool:
     return bool(_ACCEPTANCE_CRITERIA_RE.search(text))
 
 
+def has_sentence_acceptance_context(source_text: str, span: TextSpan) -> bool:
+    """
+    Return True when `span` sits inside a sentence that explicitly states completion/acceptance
+    criteria (e.g. 'The website will be considered complete when <criterion1>, <criterion2>.').
+    """
+    if not source_text or span is None:
+        return False
+    sent_start = 0
+    for m in _SENTENCE_BOUNDARY_RE.finditer(source_text[: span.start]):
+        sent_start = m.end()
+    sent_end_match = _SENTENCE_BOUNDARY_RE.search(source_text[span.end :])
+    sent_end = span.end + sent_end_match.start() if sent_end_match else len(source_text)
+    sentence = source_text[sent_start:sent_end]
+    return has_explicit_acceptance_criteria(sentence)
+
+
+def is_verified_definition_of_done(item: VerifiedRequirement) -> bool:
+    """Return True when a VerifiedRequirement has verified acceptance/completion criteria."""
+    return has_explicit_acceptance_criteria(item.quote) or (
+        item.checklist_key == "definition_of_done"
+        and item.reason.startswith("Verified completion criterion:")
+    )
+
+
+_YEAR_TOKEN_RE = re.compile(r"\b(?:19|20)\d{2}\b")
+_TRAILING_YEAR_RE = re.compile(r"^(\s*,?\s*((?:19|20)\d{2}))\b")
+
+
+def _preserve_explicit_date_year(
+    source_text: str,
+    exact_quote: str,
+    span: TextSpan,
+    summary: str,
+) -> tuple[str, TextSpan, str]:
+    """
+    If `exact_quote` is a date/deadline without a year (e.g. '15 February') and the
+    immediately following text in `source_text` supplies an explicit year (' 2027'),
+    extend the verified quote, span, and summary to preserve the full date.
+    Never invents a year if none is present in `source_text`.
+    """
+    if _YEAR_TOKEN_RE.search(exact_quote):
+        return exact_quote, span, summary
+
+    trailing = source_text[span.end : span.end + 10]
+    match = _TRAILING_YEAR_RE.match(trailing)
+    if not match:
+        return exact_quote, span, summary
+
+    year_suffix = match.group(1)
+    year_digits = match.group(2)
+    new_end = span.end + len(year_suffix)
+    new_quote = source_text[span.start : new_end]
+    new_span = TextSpan(start=span.start, end=new_end, source=span.source)
+    new_summary = summary if _YEAR_TOKEN_RE.search(summary) else f"{summary.rstrip('.')} {year_digits}".strip()
+    return new_quote, new_span, new_summary
+
+
 _PAGE_DETAIL_RE = re.compile(
     r"\b(?:"
     r"pages?|screens?|sections?|views?|tabs?|wireframes?|mockups?|variations?|concepts?|"
-    r"home|menu|about|contact|gallery|landing|checkout|cart|profile|onboarding|dashboard|faq|blog|pricing|services|portfolio|"
+    r"home|menu|about|contact|products?|gallery|landing|checkout|cart|profile|onboarding|dashboard|faq|blog|pricing|services|portfolio|"
     r"one|single|two|three|four|five|six|seven|eight|nine|ten|\d+"
     r")\b",
+    re.IGNORECASE,
+)
+
+_PLATFORM_EVIDENCE_RE = re.compile(
+    r"\b(?:android|ios|iphone|ipad|cross-?platform|flutter|react\s+native)\b",
+    re.IGNORECASE,
+)
+
+_APP_DEPLOYMENT_EVIDENCE_RE = re.compile(
+    r"\b(?:app\s+store|play\s+store|google\s+play|testflight|apk|ipa|publish(?:ing)?|developer\s+accounts?|store\s+submission|internal\s+distribution)\b",
     re.IGNORECASE,
 )
 
@@ -168,6 +239,20 @@ def has_explicit_hosting_evidence(quote: str | None) -> bool:
     if not quote or not quote.strip():
         return False
     return bool(_HOSTING_EVIDENCE_RE.search(quote))
+
+
+def has_explicit_platform_evidence(quote: str | None) -> bool:
+    """Return True when the quote explicitly states target mobile platforms (iOS, Android, etc.)."""
+    if not quote or not quote.strip():
+        return False
+    return bool(_PLATFORM_EVIDENCE_RE.search(quote))
+
+
+def has_explicit_app_deployment_evidence(quote: str | None) -> bool:
+    """Return True only when the quote explicitly discusses app store publishing or developer accounts."""
+    if not quote or not quote.strip():
+        return False
+    return bool(_APP_DEPLOYMENT_EVIDENCE_RE.search(quote))
 
 
 def _strip_wrapping_quotes(quote: str) -> str:
@@ -316,9 +401,10 @@ def has_negation_context(source_text: str, span: TextSpan) -> bool:
         prefix = prefix[boundary_matches[-1].end() :]
 
     # Inspect up to 25 characters immediately after the quote within the same clause (e.g. '... is not required').
+    # Stop at comma-separated contrasts like ', not five' so the preceding positive span is not marked excluded.
     lookahead_end = min(len(source_text), span.end + 25)
     suffix = source_text[span.end : lookahead_end]
-    suffix_boundaries = list(_SENTENCE_BOUNDARY_RE.finditer(suffix))
+    suffix_boundaries = list(re.finditer(r"[.!?\n;,]", suffix))
     if suffix_boundaries:
         suffix = suffix[: suffix_boundaries[0].start()]
 
@@ -366,16 +452,33 @@ def verify_candidate_item(
         )
 
     exact_quote, span = match
-    if occupied_spans is not None:
-        occupied_spans.append((span.start, span.end))
 
     # Strict checklist_key verification against actual quote evidence:
     checklist_key = item.checklist_key.strip().lower() if item.checklist_key else None
     summary = item.summary.strip()
 
-    # 1. Definition of Done requires explicit acceptance/sign-off wording in the quote.
-    if checklist_key == "definition_of_done" and not has_explicit_acceptance_criteria(exact_quote):
-        checklist_key = None
+    # Preserve explicit year on DATE / deadline quotes (e.g., "15 February" -> "15 February 2027")
+    if item.category == RequirementCategory.DATE or checklist_key == "deadline":
+        exact_quote, span, summary = _preserve_explicit_date_year(
+            source_text, exact_quote, span, summary
+        )
+
+    if occupied_spans is not None:
+        occupied_spans.append((span.start, span.end))
+
+    # 1. Definition of Done requires explicit acceptance/sign-off wording in the quote or its enclosing sentence.
+    dod_sentence_verified = False
+    if checklist_key == "definition_of_done":
+        if has_explicit_acceptance_criteria(exact_quote):
+            dod_sentence_verified = True
+        elif has_sentence_acceptance_context(source_text, span):
+            dod_sentence_verified = True
+        else:
+            checklist_key = None
+    elif checklist_key is None and has_explicit_acceptance_criteria(exact_quote):
+        # Deterministically promote explicit acceptance criteria even if LLM left checklist_key null
+        checklist_key = "definition_of_done"
+        dod_sentence_verified = True
 
     # 2. Generic deliverables ("Build a website", "website") must not satisfy pages/screens checklists.
     if checklist_key in ("pages", "screens", "target_screens_or_assets") and not has_explicit_page_details(
@@ -411,6 +514,21 @@ def verify_candidate_item(
         if checklist_key in (None, "constraints"):
             checklist_key = "hosting_and_domain"
 
+    # 5. Separate platform compatibility (Android/iOS) from app store publishing/deployment.
+    if checklist_key == "app_deployment" and not has_explicit_app_deployment_evidence(exact_quote):
+        checklist_key = "platforms" if has_explicit_platform_evidence(exact_quote) else None
+    elif checklist_key is None and has_explicit_platform_evidence(exact_quote):
+        checklist_key = "platforms"
+
+    # 6. Map explicit named pages (e.g. Products, Home, About, Contact) to pages when checklist_key was omitted.
+    if (
+        checklist_key is None
+        and item.category == RequirementCategory.DELIVERABLE
+        and has_explicit_page_details(exact_quote, summary)
+        and not any(w in summary.lower() for w in ("website", "web site", "mobile app", "application"))
+    ):
+        checklist_key = "pages"
+
     # Negation protection
     negated = item.is_exclusion or has_negation_context(source_text, span)
     category = item.category
@@ -437,10 +555,49 @@ def verify_candidate_item(
         status = RequirementStatus.UNCLEAR
         reason = item.reason.strip() or "Marked as unclear and requires client clarification."
         clarification_question = item.clarification_question
+    elif not negated and (
+        proposed == "phased"
+        or re.search(
+            r"\b(?:initially|in\s+phase\s*1|phase\s*1|phase\s*2|second\s+phase|next\s+phase|stage\s*1|stage\s*2|future\s+phase)\b",
+            exact_quote,
+            re.IGNORECASE,
+        )
+    ):
+        status = RequirementStatus.PHASED
+        q_low = exact_quote.lower()
+        if any(tok in q_low for tok in ("initially", "phase 1", "stage 1")):
+            phase_label = "Phase 1 / Initial"
+        elif any(tok in q_low for tok in ("second phase", "phase 2", "next phase", "stage 2", "future phase")):
+            phase_label = "Phase 2 / Later expansion"
+        else:
+            phase_label = "Phased"
+        reason = item.reason.strip() or "Phased delivery requirement supported by an exact quote."
+        clarification_question = None
+        return VerifiedRequirement(
+            id=item_id,
+            category=category,
+            checklist_key=checklist_key,
+            summary=summary,
+            status=status,
+            quote=exact_quote,
+            span=span,
+            vague_terms=[],
+            is_exclusion=negated,
+            reason=reason,
+            evidence_source=source_label,
+            clarification_question=clarification_question,
+            phase_label=phase_label,
+        )
     else:
         status = RequirementStatus.CONFIRMED
         if negated:
             reason = item.reason.strip() or "Verified exclusion stated in the client's request."
+        elif dod_sentence_verified:
+            reason = (
+                f"Verified completion criterion: {item.reason.strip()}"
+                if item.reason.strip()
+                else "Verified completion criterion explicitly stated by the client."
+            )
         else:
             reason = item.reason.strip() or "Directly supported by an exact quote in the request."
         clarification_question = None
@@ -510,6 +667,17 @@ def detect_operational_clarifications(
 
         # Skip if an Unclear item already asks about this operational area
         rule_summary = str(rule["summary"])
+        rule_reason = str(rule["reason"])
+        rule_question = str(rule["question"])
+        if rule.get("topic") == "Delivery & pickup rules" and not re.search(
+            r"\b(?:pickup|pick-up|takeaway)\b", source_text, re.IGNORECASE
+        ):
+            rule_summary = "Delivery operational rules"
+            rule_reason = "The request mentions delivery without defining service areas/radius, delivery fees, or time-slot rules."
+            rule_question = (
+                "What operational rules apply for delivery (service areas/radius, delivery fees, "
+                "minimum order value, and delivery time slots)?"
+            )
         dedup_tokens = rule["dedup_tokens"]
         if any(str(tok) in existing_unclear_blob for tok in dedup_tokens):  # type: ignore[union-attr]
             continue
@@ -525,9 +693,9 @@ def detect_operational_clarifications(
                 span=matching_item.span,
                 vague_terms=[],
                 is_exclusion=False,
-                reason=str(rule["reason"]),
+                reason=rule_reason,
                 evidence_source=matching_item.evidence_source,
-                clarification_question=str(rule["question"]),
+                clarification_question=rule_question,
             )
         )
         idx_counter += 1

@@ -67,7 +67,7 @@ export default function RequestForm({
       >
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" aria-hidden="true" />
         <p>
-          <strong>Privacy notice:</strong> Do not paste confidential client information, names, contact details, or secrets without permission. Submitted text is sent to an external AI model (Gemini API) for extraction and is not saved permanently by BriefReady.
+          <strong>Privacy notice:</strong> Do not paste confidential client information, names, contact details, or secrets without permission. Submitted text is sent to an external AI provider (Gemini API, or Groq backup if enabled) for extraction and is not saved permanently by BriefReady.
         </p>
       </div>
 

@@ -1,7 +1,17 @@
-import { AlertTriangle, ShieldCheck } from "lucide-react";
+import { AlertTriangle, GitBranch, History, ShieldCheck } from "lucide-react";
 
-export default function AlertsSection({ contradictions = [], needsReview = [] }) {
-  if (contradictions.length === 0 && needsReview.length === 0) {
+export default function AlertsSection({
+  contradictions = [],
+  needsReview = [],
+  revised = [],
+  phased = [],
+}) {
+  if (
+    contradictions.length === 0 &&
+    needsReview.length === 0 &&
+    revised.length === 0 &&
+    phased.length === 0
+  ) {
     return null;
   }
 
@@ -83,6 +93,70 @@ export default function AlertsSection({ contradictions = [], needsReview = [] })
                 {item.quote && (
                   <p className="mt-1 text-xs text-slate-600">
                     Proposed quote (not matched): &ldquo;{item.quote}&rdquo;
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-slate-700">{item.reason}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {revised.length > 0 && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <History className="h-5 w-5 shrink-0 text-indigo-700" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-indigo-950">
+              Revised Requirements ({revised.length})
+            </h2>
+          </div>
+          <p className="mt-1 text-sm text-indigo-900">
+            Earlier statements explicitly replaced by newer requirements. Original wording is preserved for auditability.
+          </p>
+          <ul className="mt-3 space-y-2">
+            {revised.map((item) => (
+              <li key={item.id} className="rounded-lg border border-indigo-200 bg-white px-4 py-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900">{item.summary}</span>
+                  <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-900">
+                    Revised
+                  </span>
+                </div>
+                {(item.previous_quote || item.quote) && (
+                  <p className="mt-1 text-xs text-slate-600">
+                    Previous quote: &ldquo;{item.previous_quote || item.quote}&rdquo;
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-slate-700">{item.reason}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {phased.length > 0 && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <GitBranch className="h-5 w-5 shrink-0 text-sky-700" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-sky-950">
+              Phased Delivery Scope ({phased.length})
+            </h2>
+          </div>
+          <p className="mt-1 text-sm text-sky-900">
+            Requirements intentionally sequenced across delivery phases rather than conflicting in the same milestone.
+          </p>
+          <ul className="mt-3 space-y-2">
+            {phased.map((item) => (
+              <li key={item.id} className="rounded-lg border border-sky-200 bg-white px-4 py-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900">{item.summary}</span>
+                  <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-900">
+                    {item.phase_label || "Phased"}
+                  </span>
+                </div>
+                {item.quote && (
+                  <p className="mt-1 text-xs text-slate-600">
+                    Quote: &ldquo;{item.quote}&rdquo;
                   </p>
                 )}
                 <p className="mt-1 text-xs text-slate-700">{item.reason}</p>

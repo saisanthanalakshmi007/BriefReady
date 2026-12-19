@@ -1,8 +1,10 @@
 """Client Reply Loop (Improvement 1): verify client replies and update unresolved items."""
 
+import re
 from typing import Callable, Optional
 
 from app.checklists import find_missing_checklist_items
+from app.domains import detect_domains_from_request
 from app.generator import (
     build_brief_fields,
     build_client_questions,
@@ -71,6 +73,16 @@ def _reply_resolves_contradiction(
         or "page" in f"{reply_item.summary} {reply_item.quote or ''}".lower()
     ):
         return True
+    if ("pricing" in topic_low or "subscription" in topic_low) and any(
+        tok in f"{reply_item.summary} {reply_item.quote or ''}".lower()
+        for tok in ("free", "subscription", "paid", "pricing", "plan", "cost")
+    ):
+        return True
+    if ("timeline" in topic_low or "launch" in topic_low or "date" in topic_low) and (
+        reply_item.category == RequirementCategory.DATE
+        or reply_item.checklist_key == "deadline"
+    ):
+        return True
     if any(
         tok in f"{reply_item.summary} {reply_item.quote or ''}".lower()
         for tok in topic_low.replace("(", " ").replace(")", " ").split()
@@ -122,6 +134,14 @@ def run_reply_pipeline(
     unclear = list(payload.previous_unclear)
     needs_review = list(payload.previous_needs_review)
     contradictions = [c.model_copy() for c in payload.previous_contradictions]
+    revised = list(payload.previous_revised)
+    phased = list(payload.previous_phased)
+
+    reply_revision_re = re.compile(
+        r"\b(?:instead\s+of|changed\s+(?:from|to)|no\s+longer|replaced\s+(?:by|with)|updated\s+from|now\s+(?:want|need)|switch(?:ed)?\s+to)\b",
+        re.IGNORECASE,
+    )
+    reply_is_revision = bool(reply_revision_re.search(payload.client_reply))
 
     resolved_summaries: list[str] = []
 
@@ -131,12 +151,53 @@ def run_reply_pipeline(
             continue
 
         if reply_item.status == RequirementStatus.CONFIRMED:
+            # Duplicate reply detection: skip if an equivalent confirmed item already exists
+            norm_reply_summary = reply_item.summary.strip().lower()
+            norm_reply_quote = (reply_item.quote or "").strip().lower()
+            already_confirmed = any(
+                (existing.summary.strip().lower() == norm_reply_summary)
+                or (
+                    norm_reply_quote
+                    and existing.quote
+                    and existing.quote.strip().lower() == norm_reply_quote
+                    and existing.checklist_key == reply_item.checklist_key
+                )
+                for existing in confirmed
+            )
+            if already_confirmed:
+                continue
+
+            # Explicit revision handling: move superseded Confirmed item to `revised`
+            if reply_is_revision and reply_item.checklist_key:
+                kept_confirmed: list[VerifiedRequirement] = []
+                for existing in confirmed:
+                    if existing.checklist_key == reply_item.checklist_key and existing.quote != reply_item.quote:
+                        revised.append(
+                            existing.model_copy(
+                                update={
+                                    "status": RequirementStatus.REVISED,
+                                    "previous_quote": existing.quote,
+                                    "reason": f"Superseded by client reply ('{reply_item.quote}').",
+                                }
+                            )
+                        )
+                        resolved_summaries.append(
+                            f"Revised '{existing.summary}' -> '{reply_item.summary}'"
+                        )
+                    else:
+                        kept_confirmed.append(existing)
+                confirmed = kept_confirmed
+
             # Resolve matching contradictions
             newly_resolved_flags: list[ContradictionFlag] = []
+            resolved_question_text: str | None = None
             for flag in contradictions:
                 if not flag.resolved and _reply_resolves_contradiction(reply_item, flag):
                     flag.resolved = True
                     newly_resolved_flags.append(flag)
+                    resolved_question_text = (
+                        f'Your message mentions both "{flag.quote_a}" and "{flag.quote_b}" ({flag.topic}). Which one should we follow?'
+                    )
                     resolved_summaries.append(f"Resolved conflict ({flag.topic}): {reply_item.summary}")
 
             # Resolve matching unclear items
@@ -150,33 +211,50 @@ def run_reply_pipeline(
                 )
                 if _matches_unresolved_item(reply_item, old_unclear) or resolved_via_flag:
                     resolved_any_unclear = True
+                    if not resolved_question_text and old_unclear.clarification_question:
+                        resolved_question_text = old_unclear.clarification_question
                     resolved_summaries.append(f"Clarified '{old_unclear.summary}': {reply_item.summary}")
                 else:
                     remaining_unclear.append(old_unclear)
             unclear = remaining_unclear
 
-            # Check if it resolves a previously missing item for reporting
+            # Check if it resolves a previously missing item for reporting & traceability
             for old_missing in payload.previous_missing:
                 if old_missing.checklist_key and reply_item.checklist_key == old_missing.checklist_key:
+                    if not resolved_question_text and old_missing.clarification_question:
+                        resolved_question_text = old_missing.clarification_question
                     resolved_summaries.append(f"Answered missing '{old_missing.checklist_key}': {reply_item.summary}")
                     break
             else:
-                if not resolved_any_unclear:
+                if not resolved_any_unclear and not newly_resolved_flags:
                     resolved_summaries.append(f"Added from reply: {reply_item.summary}")
+
+            if resolved_question_text:
+                reply_item = reply_item.model_copy(update={"related_question": resolved_question_text})
 
             confirmed.append(reply_item)
 
         elif reply_item.status == RequirementStatus.UNCLEAR:
-            # Even if the reply is still vague, record it transparently under Unclear
-            unclear.append(reply_item)
+            # Even if the reply is still vague, avoid duplicating identical unclear items
+            norm_reply_quote = (reply_item.quote or "").strip().lower()
+            already_unclear = any(
+                existing.summary.strip().lower() == reply_item.summary.strip().lower()
+                and (existing.quote or "").strip().lower() == norm_reply_quote
+                for existing in unclear
+            )
+            if not already_unclear:
+                unclear.append(reply_item)
 
     # Deduplicate resolved summaries while preserving order
     unique_resolved = list(dict.fromkeys(resolved_summaries))
 
-    # Recompute Missing strictly from the predefined checklist against updated Confirmed + Unclear
+    domain_keys, domain_labels, _ = detect_domains_from_request(payload.original_request, payload.project_type)
+
+    # Recompute Missing strictly from the dynamic checklist against updated Confirmed + Unclear + Phased
     missing_defs = find_missing_checklist_items(
         project_type=payload.project_type,
-        verified_items=confirmed + unclear,
+        verified_items=confirmed + unclear + phased,
+        request_text=payload.original_request,
     )
     missing_items = [
         VerifiedRequirement(
@@ -202,14 +280,19 @@ def run_reply_pipeline(
         for idx, d in enumerate(missing_defs, start=1)
     ]
 
-    brief_fields = build_brief_fields(project_type=payload.project_type, confirmed=confirmed)
-    deliverables = build_deliverables_checklist(confirmed=confirmed)
+    brief_fields = build_brief_fields(
+        project_type=payload.project_type,
+        confirmed=confirmed,
+        phased=phased,
+        detected_domains=domain_keys,
+    )
+    deliverables = build_deliverables_checklist(confirmed=confirmed, phased=phased)
     questions = build_client_questions(
         unclear=unclear,
         missing_definitions=missing_defs,
         contradictions=contradictions,
     )
-    highlights = build_highlights(confirmed + unclear, contradictions, source_filter="original")
+    highlights = build_highlights(confirmed + unclear + phased, contradictions, source_filter="original")
 
     return ReplyResponse(
         original_request=payload.original_request,
@@ -226,4 +309,8 @@ def run_reply_pipeline(
         highlights=highlights,
         resolved_count=len(unique_resolved),
         resolved_summaries=unique_resolved,
+        revised=revised,
+        phased=phased,
+        detected_domains=domain_keys,
+        detected_project_type_label=" + ".join(domain_labels) if domain_labels else None,
     )

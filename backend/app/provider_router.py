@@ -24,7 +24,7 @@ from app.schemas import CandidateExtractionResponse, ProjectType
 logger = logging.getLogger(__name__)
 
 _RECOVERABLE_UPSTREAM_STATUSES = frozenset({429, 502, 503, 504})
-_MIN_GROQ_RESERVE_SECONDS = 8
+_MIN_GROQ_RESERVE_SECONDS = 22
 _MIN_VIABLE_GROQ_BUDGET_SECONDS = 3
 DEFAULT_GROQ_COOLDOWN_SECONDS = 60
 MIN_GROQ_COOLDOWN_SECONDS = 1
@@ -100,7 +100,7 @@ def _run_with_optional_fallback(
     groq_enabled = _is_groq_enabled(settings)
 
     if groq_enabled:
-        reserve = _MIN_GROQ_RESERVE_SECONDS if settings.overall_request_deadline_seconds > (_MIN_GROQ_RESERVE_SECONDS + 5) else 0
+        reserve = _MIN_GROQ_RESERVE_SECONDS if settings.overall_request_deadline_seconds >= (_MIN_GROQ_RESERVE_SECONDS + 8) else 0
         gemini_budget = min(
             settings.llm_timeout_seconds,
             max(1, settings.overall_request_deadline_seconds - reserve),

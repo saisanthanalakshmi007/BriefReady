@@ -297,3 +297,47 @@ def test_overall_backend_deadline_prevents_overrun(monkeypatch):
     except ExtractorError as exc:
         assert exc.status_code == 504
         assert groq_called["count"] == 0
+
+
+def test_independent_timeout_budgets_give_groq_22s_reserve_on_reply(monkeypatch):
+    reset_groq_cooldown()
+    seen_budgets: dict[str, int] = {}
+
+    def timeout_gemini_reply(orig, reply, topics, pt, settings=None):
+        seen_budgets["gemini"] = settings.llm_timeout_seconds
+        raise ExtractorError("Gemini 504 timeout", status_code=504)
+
+    def ok_groq_reply(orig, reply, topics, pt, settings=None):
+        seen_budgets["groq"] = settings.llm_timeout_seconds
+        return CandidateExtractionResponse(
+            items=[
+                CandidateItem(
+                    category=RequirementCategory.BUDGET,
+                    checklist_key="budget",
+                    summary="₹25,000 budget",
+                    proposed_status="confirmed",
+                    quote="₹25,000",
+                )
+            ]
+        )
+
+    monkeypatch.setattr("app.provider_router.extract_reply_candidates", timeout_gemini_reply)
+    monkeypatch.setattr("app.provider_router.extract_reply_candidates_groq", ok_groq_reply)
+
+    cfg = Settings(
+        gemini_api_key="g",
+        groq_api_key="q",
+        enable_groq_fallback=True,
+        llm_timeout_seconds=60,
+        overall_request_deadline_seconds=68,
+    )
+    res = extract_reply_candidates_with_fallback(
+        "Build a website.",
+        "Our budget is ₹25,000.",
+        ["budget"],
+        ProjectType.WEBSITE,
+        settings=cfg,
+    )
+    assert seen_budgets["gemini"] == 46
+    assert seen_budgets["groq"] >= 21
+    assert len(res.items) == 1

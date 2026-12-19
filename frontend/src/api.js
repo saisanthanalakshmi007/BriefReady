@@ -107,6 +107,8 @@ export async function submitClientReply({
       previous_missing: previousResult.missing || [],
       previous_needs_review: previousResult.needs_review || [],
       previous_contradictions: previousResult.contradictions || [],
+      previous_revised: previousResult.revised || [],
+      previous_phased: previousResult.phased || [],
     }),
   });
 }

@@ -57,8 +57,8 @@ export default function ClassificationBoard({ confirmed = [], unclear = [], miss
                   Confirmed
                 </span>
                 {item.is_exclusion && (
-                  <span className="rounded-sm bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-800">
-                    Exclusion / Constraint
+                  <span className="rounded-sm bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-900">
+                    Explicit Exclusion
                   </span>
                 )}
                 {item.evidence_source === "reply" && (
@@ -71,6 +71,11 @@ export default function ClassificationBoard({ confirmed = [], unclear = [], miss
               {item.quote && (
                 <p className="mt-1.5 rounded-sm border-l-2 border-teal-600 bg-white px-2.5 py-1 text-xs text-slate-700">
                   Quote: &ldquo;{item.quote}&rdquo;
+                </p>
+              )}
+              {item.related_question && (
+                <p className="mt-1 text-xs text-sky-800">
+                  Resolved question: {item.related_question}
                 </p>
               )}
             </li>

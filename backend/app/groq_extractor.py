@@ -10,7 +10,8 @@ from email.utils import parsedate_to_datetime
 from groq import APIConnectionError, APIStatusError, APITimeoutError, Groq
 from pydantic import ValidationError
 
-from app.checklists import PROJECT_TYPE_CHECKLISTS
+from app.checklists import PROJECT_TYPE_CHECKLISTS, get_dynamic_checklist, get_project_type_profile
+from app.domains import detect_domains_from_request
 from app.config import Settings, get_settings
 from app.extractor import ExtractorAuthError, ExtractorConfigError, ExtractorError
 from app.schemas import CandidateExtractionResponse, ProjectType
@@ -87,17 +88,22 @@ _GROQ_RESPONSE_FORMAT = {
 }
 
 
-def get_allowed_checklist_keys(project_type: ProjectType) -> set[str]:
-    """Return the exact checklist keys defined for the given project type."""
-    return {definition.key for definition in PROJECT_TYPE_CHECKLISTS[project_type]}
+def get_allowed_checklist_keys(project_type: ProjectType, request_text: str = "") -> set[str]:
+    """Return the exact checklist keys defined for the given project type (and detected domains)."""
+    keys = {definition.key for definition in PROJECT_TYPE_CHECKLISTS[project_type]}
+    if request_text.strip():
+        dynamic_defs, _, _ = get_dynamic_checklist(project_type, request_text)
+        keys.update(d.key for d in dynamic_defs)
+    return keys
 
 
 def sanitize_candidate_checklist_keys(
     extraction: CandidateExtractionResponse,
     project_type: ProjectType,
+    request_text: str = "",
 ) -> CandidateExtractionResponse:
     """Reject invented or cross-project checklist keys before passing candidates to the pipeline."""
-    allowed_keys = get_allowed_checklist_keys(project_type)
+    allowed_keys = get_allowed_checklist_keys(project_type, request_text)
     sanitized_items = []
     for item in extraction.items:
         key = item.checklist_key.strip().lower() if item.checklist_key else None
@@ -168,6 +174,7 @@ def _call_groq_structured(
     system_instruction: str,
     project_type: ProjectType,
     settings: Settings,
+    request_text: str = "",
 ) -> CandidateExtractionResponse:
     """Invoke Groq structured JSON Schema extraction with zero automatic retries (max_retries=0)."""
     api_key = (settings.groq_api_key or "").strip()
@@ -236,7 +243,7 @@ def _call_groq_structured(
             status_code=502,
         ) from exc
 
-    return sanitize_candidate_checklist_keys(validated, project_type)
+    return sanitize_candidate_checklist_keys(validated, project_type, request_text=request_text)
 
 
 def extract_candidates_groq(
@@ -246,9 +253,15 @@ def extract_candidates_groq(
 ) -> CandidateExtractionResponse:
     """Experimental backup extractor for initial client requests."""
     cfg = settings or get_settings()
-    allowed_keys = ", ".join(sorted(get_allowed_checklist_keys(project_type)))
+    profile = get_project_type_profile(project_type)
+    dynamic_defs, _, domain_labels = get_dynamic_checklist(project_type, request_text)
+    _, _, domain_guidance = detect_domains_from_request(request_text, project_type)
+    allowed_keys = ", ".join(dict.fromkeys([*profile.allowed_checklist_keys, *(d.key for d in dynamic_defs)]))
+    focus_note = domain_guidance or profile.extraction_focus
     prompt = (
-        f"Project type: {project_type.value}\n"
+        f"Project type: {project_type.value} ({profile.display_name})\n"
+        f"Detected domain(s): {', '.join(domain_labels)}\n"
+        f"Domain focus: {focus_note}\n"
         f"Allowed checklist_key values: {allowed_keys}, or null\n\n"
         f"<client_request>\n{request_text}\n</client_request>"
     )
@@ -257,6 +270,7 @@ def extract_candidates_groq(
         system_instruction=_GROQ_SYSTEM_INSTRUCTION,
         project_type=project_type,
         settings=cfg,
+        request_text=request_text,
     )
 
 
@@ -269,10 +283,12 @@ def extract_reply_candidates_groq(
 ) -> CandidateExtractionResponse:
     """Experimental backup extractor for Client Reply Loop updates."""
     cfg = settings or get_settings()
-    allowed_keys = ", ".join(sorted(get_allowed_checklist_keys(project_type)))
+    profile = get_project_type_profile(project_type)
+    allowed_keys = ", ".join(profile.allowed_checklist_keys)
     topics_block = "\n".join(f"- {topic}" for topic in open_topics) or "- General clarification"
     prompt = (
-        f"Project type: {project_type.value}\n"
+        f"Project type: {project_type.value} ({profile.display_name})\n"
+        f"Domain focus: {profile.extraction_focus}\n"
         f"Allowed checklist_key values: {allowed_keys}, or null\n"
         f"Unresolved topics:\n{topics_block}\n\n"
         f"<original_context>\n{original_request}\n</original_context>\n\n"

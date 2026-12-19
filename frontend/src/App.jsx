@@ -12,16 +12,62 @@ import HighlightedOriginal from "./components/HighlightedOriginal";
 import RequestForm from "./components/RequestForm";
 import demoSamples from "./data/demoSamples.json";
 
-export default function App() {
-  const [requestText, setRequestText] = useState("");
-  const [projectType, setProjectType] = useState("website");
-  const [activeSampleReply, setActiveSampleReply] = useState("");
-  const [activeDemoId, setActiveDemoId] = useState(null);
+const SESSION_STORAGE_KEY = "briefready_session_v1";
+const SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours max in tab-scoped sessionStorage
 
-  const [analysis, setAnalysis] = useState(null);
-  const [briefFields, setBriefFields] = useState([]);
-  const [deliverables, setDeliverables] = useState([]);
-  const [questions, setQuestions] = useState([]);
+function loadSavedSession() {
+  try {
+    if (typeof window === "undefined" || !window.sessionStorage) return null;
+    const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") {
+      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    if (typeof parsed.expiresAt !== "number" || Date.now() > parsed.expiresAt) {
+      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    try {
+      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
+    return null;
+  }
+}
+
+export default function App() {
+  const [savedInitial] = useState(() => loadSavedSession());
+
+  const [requestText, setRequestText] = useState(() =>
+    typeof savedInitial?.requestText === "string" ? savedInitial.requestText : ""
+  );
+  const [projectType, setProjectType] = useState(() =>
+    typeof savedInitial?.projectType === "string" ? savedInitial.projectType : "website"
+  );
+  const [activeSampleReply, setActiveSampleReply] = useState(() =>
+    typeof savedInitial?.activeSampleReply === "string" ? savedInitial.activeSampleReply : ""
+  );
+  const [activeDemoId, setActiveDemoId] = useState(() =>
+    typeof savedInitial?.activeDemoId === "string" ? savedInitial.activeDemoId : null
+  );
+
+  const [analysis, setAnalysis] = useState(() =>
+    savedInitial?.analysis && typeof savedInitial.analysis === "object" ? savedInitial.analysis : null
+  );
+  const [briefFields, setBriefFields] = useState(() =>
+    Array.isArray(savedInitial?.briefFields) ? savedInitial.briefFields : []
+  );
+  const [deliverables, setDeliverables] = useState(() =>
+    Array.isArray(savedInitial?.deliverables) ? savedInitial.deliverables : []
+  );
+  const [questions, setQuestions] = useState(() =>
+    Array.isArray(savedInitial?.questions) ? savedInitial.questions : []
+  );
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [slowNotice, setSlowNotice] = useState(false);
@@ -29,12 +75,58 @@ export default function App() {
   const [apiErrorStatus, setApiErrorStatus] = useState(null);
   const [retryCountdown, setRetryCountdown] = useState(0);
 
-  const [replyText, setReplyText] = useState("");
+  const [replyText, setReplyText] = useState(() =>
+    typeof savedInitial?.replyText === "string" ? savedInitial.replyText : ""
+  );
   const [isReplying, setIsReplying] = useState(false);
   const [replyError, setReplyError] = useState("");
   const [replyErrorStatus, setReplyErrorStatus] = useState(null);
-  const [resolvedSummaries, setResolvedSummaries] = useState([]);
-  const [lastReplyProcessed, setLastReplyProcessed] = useState(false);
+  const [resolvedSummaries, setResolvedSummaries] = useState(() =>
+    Array.isArray(savedInitial?.resolvedSummaries) ? savedInitial.resolvedSummaries : []
+  );
+  const [lastReplyProcessed, setLastReplyProcessed] = useState(() =>
+    Boolean(savedInitial?.lastReplyProcessed)
+  );
+
+  useEffect(() => {
+    try {
+      if (typeof window === "undefined" || !window.sessionStorage) return;
+      const hasAnyData = Boolean(requestText || analysis || activeDemoId || replyText);
+      if (!hasAnyData) {
+        window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        return;
+      }
+      const payload = {
+        expiresAt: Date.now() + SESSION_TTL_MS,
+        requestText,
+        projectType,
+        activeSampleReply,
+        activeDemoId,
+        analysis,
+        briefFields,
+        deliverables,
+        questions,
+        replyText,
+        resolvedSummaries,
+        lastReplyProcessed,
+      };
+      window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota or private-browsing errors
+    }
+  }, [
+    requestText,
+    projectType,
+    activeSampleReply,
+    activeDemoId,
+    analysis,
+    briefFields,
+    deliverables,
+    questions,
+    replyText,
+    resolvedSummaries,
+    lastReplyProcessed,
+  ]);
 
   useEffect(() => {
     if (!isAnalyzing && !isReplying) {
@@ -100,6 +192,11 @@ export default function App() {
     setQuestions([]);
     setResolvedSummaries([]);
     setLastReplyProcessed(false);
+    try {
+      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
   }
 
   function handleClearSession() {
@@ -119,10 +216,15 @@ export default function App() {
     setReplyErrorStatus(null);
     setResolvedSummaries([]);
     setLastReplyProcessed(false);
+    try {
+      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
   }
 
   async function handleAnalyze() {
-    if (retryCountdown > 0) return;
+    if (isAnalyzing || retryCountdown > 0) return;
     setIsAnalyzing(true);
     setApiError("");
     setApiErrorStatus(null);
@@ -148,7 +250,7 @@ export default function App() {
   }
 
   async function handleReplySubmit() {
-    if (!analysis || isDemoMode || retryCountdown > 0) return;
+    if (!analysis || isDemoMode || isReplying || retryCountdown > 0) return;
     setIsReplying(true);
     setReplyError("");
     setReplyErrorStatus(null);
@@ -258,6 +360,15 @@ export default function App() {
               />
             )}
 
+            {analysis.detected_project_type_label && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-700 shadow-xs">
+                <span className="font-semibold text-slate-900">Detected Domain(s):</span>
+                <span className="rounded-full bg-teal-50 px-2.5 py-0.5 font-semibold text-teal-900 ring-1 ring-teal-200">
+                  {analysis.detected_project_type_label}
+                </span>
+              </div>
+            )}
+
             <HighlightedOriginal
               originalRequest={analysis.original_request}
               highlights={analysis.highlights}
@@ -267,6 +378,8 @@ export default function App() {
             <AlertsSection
               contradictions={analysis.contradictions}
               needsReview={analysis.needs_review}
+              revised={analysis.revised}
+              phased={analysis.phased}
             />
 
             <ClassificationBoard

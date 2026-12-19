@@ -3,12 +3,15 @@
 import re
 from dataclasses import dataclass
 
+from app.domains import detect_domains_from_request
 from app.schemas import ProjectType, QuestionPriority, RequirementCategory, VerifiedRequirement
 from app.verifier import (
     has_explicit_acceptance_criteria,
+    has_explicit_app_deployment_evidence,
     has_explicit_content_evidence,
     has_explicit_hosting_evidence,
     has_explicit_page_details,
+    is_verified_definition_of_done,
 )
 
 
@@ -25,6 +28,21 @@ class ChecklistItemDefinition:
     brief_field_label: str | None = None
     keywords: tuple[str, ...] = ()
     matching_categories: tuple[RequirementCategory, ...] = ()
+
+
+@dataclass(frozen=True)
+class ProjectTypeProfile:
+    """Maintainable per-project-type configuration for extraction prompts, checklists, and brief labels."""
+
+    project_type: ProjectType
+    display_name: str
+    extraction_focus: str
+    allowed_checklist_keys: tuple[str, ...]
+    overview_label: str
+    features_label: str
+    constraints_label: str
+    content_label: str
+    responsibilities_label: str
 
 
 _COMMON_CORE_ITEMS: dict[str, ChecklistItemDefinition] = {
@@ -154,9 +172,47 @@ PROJECT_TYPE_CHECKLISTS: dict[ProjectType, tuple[ChecklistItemDefinition, ...]] 
             brief_field_label="Screens / Flows",
             keywords=("screen", "screens", "flow", "flows", "onboarding", "tab", "profile", "feed", "navigation"),
         ),
-        _COMMON_CORE_ITEMS["features"],
-        _COMMON_CORE_ITEMS["constraints"],
-        _COMMON_CORE_ITEMS["content"],
+        ChecklistItemDefinition(
+            key="features",
+            title="Core mobile app features, push & offline behaviour",
+            missing_summary="Required app features (such as authentication, push notifications, offline access, or payments) are not specified.",
+            question="Which core features are needed in the mobile app (e.g., login/auth, push notifications, offline mode, APIs, or in-app payments)?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Core mobile capabilities determine API, storage, and client-side engineering scope.",
+            brief_field_label="App Features, Push & Offline",
+            keywords=("feature", "login", "auth", "push", "notification", "notifications", "offline", "sync", "payment", "booking", "search", "cart", "profile", "tracking", "camera", "gps", "location"),
+            matching_categories=(RequirementCategory.FEATURE,),
+        ),
+        ChecklistItemDefinition(
+            key="constraints",
+            title="Device permissions, security, storage & API integrations",
+            missing_summary="Device permissions, data storage, security rules, or backend API integration constraints are not specified.",
+            question="Does the app require specific device permissions (camera, GPS, notifications), offline storage, security standards, or third-party API integrations?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Permissions, security, and API integrations shape mobile architecture before build starts.",
+            brief_field_label="Permissions, Security & Integrations",
+            keywords=("permission", "permissions", "camera", "gps", "location", "biometric", "security", "encryption", "storage", "sqlite", "firebase", "api", "integration", "integrations", "offline"),
+        ),
+        ChecklistItemDefinition(
+            key="app_deployment",
+            title="App Store / Play Store deployment & distribution",
+            missing_summary="App store publishing accounts and release distribution requirements (App Store, Google Play, or internal) are not specified.",
+            question="Will the app be published to the Apple App Store, Google Play Store, or distributed internally, and who owns the developer accounts?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Store review requirements and developer account ownership affect release timeline and compliance.",
+            brief_field_label="App Deployment",
+            keywords=("app store", "play store", "google play", "testflight", "apk", "ipa", "publish", "publishing", "developer account", "distribution", "release"),
+        ),
+        ChecklistItemDefinition(
+            key="content",
+            title="App copy, icons & media assets",
+            missing_summary="Who provides app text copy, icons, illustrations, or media assets is not stated.",
+            question="Who will provide the app icon, splash assets, copy, and media content?",
+            priority=QuestionPriority.TIME_AND_COST,
+            priority_reason="Missing app assets delay store builds and UI implementation.",
+            brief_field_label="Content & Brand Assets",
+            keywords=("content", "copy", "text copy", "copywriting", "photo", "photos", "image", "images", "logo", "icon", "assets", "media", "branding"),
+        ),
         _COMMON_CORE_ITEMS["deadline"],
         _COMMON_CORE_ITEMS["budget"],
         _COMMON_CORE_ITEMS["responsibilities"],
@@ -165,33 +221,136 @@ PROJECT_TYPE_CHECKLISTS: dict[ProjectType, tuple[ChecklistItemDefinition, ...]] 
     ProjectType.DESIGN_PROJECT: (
         ChecklistItemDefinition(
             key="design_deliverables",
-            title="Design deliverables & formats",
-            missing_summary="Specific design deliverables (wireframes, mockups, logo, brand kit, file formats) are missing.",
-            question="Which exact design deliverables and file formats do you need (e.g., Figma files, SVG/PNG exports, wireframes, or full UI kit)?",
+            title="Brand & design deliverables & formats",
+            missing_summary="Specific design deliverables (logo, packaging, templates, brand kit, file formats) are missing.",
+            question="Which exact design deliverables and file formats do you need (e.g., AI, SVG, PNG exports, print-ready PDF, or Figma files)?",
             priority=QuestionPriority.SCOPE,
             priority_reason="Determines the exact artifacts and file formats to be produced.",
-            brief_field_label="Design Deliverables",
-            keywords=("figma", "wireframe", "wireframes", "mockup", "mockups", "prototype", "brand kit", "style guide", "svg", "pdf", "logo", "ui kit", "design system"),
+            brief_field_label="Brand & Design Scope",
+            keywords=("figma", "wireframe", "wireframes", "mockup", "mockups", "prototype", "brand kit", "style guide", "svg", "png", "pdf", "logo", "ui kit", "design system", "packaging", "illustrator", "psd", "business card", "social media", "template"),
         ),
         ChecklistItemDefinition(
             key="target_screens_or_assets",
-            title="Number of screens, pages, or brand assets",
-            missing_summary="The number of screens, pages, or asset variations to design is missing.",
-            question="How many screens, pages, or asset variations need to be designed?",
+            title="Design dimensions and variations",
+            missing_summary="Required asset dimensions, aspect ratios, or layout variations are missing.",
+            question="What dimensions, aspect ratios, or asset variations are needed for each design deliverable?",
             priority=QuestionPriority.SCOPE,
-            priority_reason="Asset count directly governs design effort and revision cycles.",
-            brief_field_label="Asset / Screen Count",
-            keywords=("screen", "screens", "page", "pages", "variation", "variations", "concept", "concepts", "banner", "post", "slide"),
+            priority_reason="Asset count and dimensions directly govern design effort and revision cycles.",
+            brief_field_label="Design Dimensions and Variations",
+            keywords=("layout", "layouts", "variation", "variations", "concept", "concepts", "banner", "post", "slide", "dimension", "dimensions", "size", "px", "a4", "aspect ratio"),
         ),
-        _COMMON_CORE_ITEMS["features"],
-        _COMMON_CORE_ITEMS["constraints"],
-        _COMMON_CORE_ITEMS["content"],
+        ChecklistItemDefinition(
+            key="brand_guidelines",
+            title="Colour, typography, references & brand guidelines",
+            missing_summary="Colour palette, typography preferences, reference designs, or existing brand guidelines are not stated.",
+            question="Do you have existing brand guidelines, colour/typography preferences, or reference designs we should follow?",
+            priority=QuestionPriority.STYLE_AND_POLISH,
+            priority_reason="Visual direction and brand rules align design concepts before rounds of revisions.",
+            brief_field_label="Brand Guidelines",
+            keywords=("color", "colour", "palette", "font", "fonts", "typography", "brand guide", "brand guidelines", "reference", "references", "style", "moodboard"),
+        ),
+        ChecklistItemDefinition(
+            key="features",
+            title="Concepts and revision rounds",
+            missing_summary="Expected number of initial design concepts or revision rounds is not specified.",
+            question="How many initial concepts and revision rounds should be included in the design scope?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Clarifies design iteration boundaries before work starts.",
+            brief_field_label="Concepts and Revision Rounds",
+            keywords=("revision", "revisions", "iteration", "iterations", "concept", "concepts", "interactive", "prototype", "responsive"),
+            matching_categories=(RequirementCategory.FEATURE,),
+        ),
+        ChecklistItemDefinition(
+            key="constraints",
+            title="Design tools, print/export & technical constraints",
+            missing_summary="Preferred design tools (e.g., Figma, Illustrator), print specs, or technical export constraints are not specified.",
+            question="Are there required design tools (e.g., Figma, Adobe Illustrator), print/CMYK specs, or accessibility/export constraints?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Tooling and export constraints affect how final files are built and handed over.",
+            brief_field_label="Tools & Constraints",
+            keywords=("figma", "illustrator", "photoshop", "canva", "sketch", "xd", "cmyk", "rgb", "dpi", "wcag", "accessibility", "constraint"),
+        ),
+        ChecklistItemDefinition(
+            key="content",
+            title="Reference designs, copy & source brand assets",
+            missing_summary="Who provides existing logos, product photos, copy, or reference assets is not stated.",
+            question="Who will provide existing logos, brand assets, copy text, or reference materials for the design?",
+            priority=QuestionPriority.TIME_AND_COST,
+            priority_reason="Missing source assets or copy blocks final layout completion.",
+            brief_field_label="Reference & Source Assets",
+            keywords=("content", "copy", "text copy", "photo", "photos", "image", "images", "logo", "assets", "media", "branding", "reference"),
+        ),
         _COMMON_CORE_ITEMS["deadline"],
         _COMMON_CORE_ITEMS["budget"],
-        _COMMON_CORE_ITEMS["responsibilities"],
+        ChecklistItemDefinition(
+            key="responsibilities",
+            title="Approval workflow & final asset delivery",
+            missing_summary="Review/approval workflow and final asset handover responsibilities are not defined.",
+            question="Who reviews and approves design milestones, and how should final editable/export assets be delivered?",
+            priority=QuestionPriority.TIME_AND_COST,
+            priority_reason="Clarifies sign-off ownership and final handover format.",
+            brief_field_label="Approval Workflow & Handover",
+            keywords=("responsible", "responsibility", "approval", "approve", "review", "feedback", "deliver", "handover", "handoff"),
+            matching_categories=(RequirementCategory.RESPONSIBILITY,),
+        ),
         _COMMON_CORE_ITEMS["definition_of_done"],
     ),
 }
+
+PROJECT_TYPE_PROFILES: dict[ProjectType, ProjectTypeProfile] = {
+    ProjectType.WEBSITE: ProjectTypeProfile(
+        project_type=ProjectType.WEBSITE,
+        display_name="Website",
+        extraction_focus=(
+            "Focus on website purpose, target audience, specific pages/navigation, functional features "
+            "(forms, user roles, authentication, online payments, integrations), content ownership, "
+            "design/responsive preferences, hosting/domain/deployment, budget, deadline, and acceptance criteria."
+        ),
+        allowed_checklist_keys=tuple(d.key for d in PROJECT_TYPE_CHECKLISTS[ProjectType.WEBSITE]),
+        overview_label="Website Purpose & Context",
+        features_label="Confirmed Features",
+        constraints_label="Constraints & Exclusions",
+        content_label="Content & Media Ownership",
+        responsibilities_label="Responsibilities",
+    ),
+    ProjectType.MOBILE_APP: ProjectTypeProfile(
+        project_type=ProjectType.MOBILE_APP,
+        display_name="Mobile App",
+        extraction_focus=(
+            "Focus on iOS/Android/cross-platform targets, target users, app screens and core user journeys, "
+            "authentication, device permissions (camera, GPS, push notifications), offline functionality, "
+            "backend APIs/integrations, data storage, security, app store deployment, budget, deadline, and acceptance criteria. "
+            "Do NOT invent website pages or web hosting requirements."
+        ),
+        allowed_checklist_keys=tuple(d.key for d in PROJECT_TYPE_CHECKLISTS[ProjectType.MOBILE_APP]),
+        overview_label="App Purpose & Target Users",
+        features_label="App Features, Push & Offline",
+        constraints_label="Permissions, Security & Integrations",
+        content_label="Content & Brand Assets",
+        responsibilities_label="Responsibilities",
+    ),
+    ProjectType.DESIGN_PROJECT: ProjectTypeProfile(
+        project_type=ProjectType.DESIGN_PROJECT,
+        display_name="Design Project",
+        extraction_focus=(
+            "Focus on design objective, brand identity, target audience, specific design assets/deliverables, "
+            "required screens/layouts, dimensions and file formats (Figma, SVG, PNG, PDF), colour/typography preferences, "
+            "reference designs, brand guidelines, design tools, revision rounds, approval workflow, final asset delivery, "
+            "budget, deadline, and acceptance criteria. Do NOT invent web hosting or website-only deployment requirements."
+        ),
+        allowed_checklist_keys=tuple(d.key for d in PROJECT_TYPE_CHECKLISTS[ProjectType.DESIGN_PROJECT]),
+        overview_label="Design Objective & Brand Context",
+        features_label="Scope & Revisions",
+        constraints_label="Tools & Technical Constraints",
+        content_label="Reference & Source Assets",
+        responsibilities_label="Approval Workflow & Handover",
+    ),
+}
+
+
+def get_project_type_profile(project_type: ProjectType) -> ProjectTypeProfile:
+    """Return the configuration profile for the selected project type."""
+    return PROJECT_TYPE_PROFILES[project_type]
 
 
 def get_checklist_for_project_type(project_type: ProjectType) -> tuple[ChecklistItemDefinition, ...]:
@@ -204,13 +363,17 @@ def _item_covers_checklist_key(
     definition: ChecklistItemDefinition,
 ) -> bool:
     """Determine whether a verified Confirmed or Unclear item already addresses a checklist topic."""
-    # Definition of Done is ONLY satisfied when the verified quote explicitly states acceptance/sign-off criteria.
+    # Definition of Done is ONLY satisfied when the verified quote/sentence explicitly states acceptance/sign-off criteria.
     if definition.key == "definition_of_done":
-        return has_explicit_acceptance_criteria(item.quote)
+        return is_verified_definition_of_done(item)
 
     # Content/assets is ONLY satisfied when the verified quote actually mentions content, text copy, photos, logo, or media.
     if definition.key == "content":
         return has_explicit_content_evidence(item.quote)
+
+    # App Store / Play Store publishing is ONLY satisfied when the quote explicitly discusses publishing or developer accounts.
+    if definition.key == "app_deployment":
+        return has_explicit_app_deployment_evidence(item.quote)
 
     # Generic deliverables ("website", "Build a website", "an app") must not cover pages/screens/assets.
     if definition.key in ("pages", "screens", "target_screens_or_assets") and not has_explicit_page_details(
@@ -239,8 +402,8 @@ def _item_covers_checklist_key(
     if item.checklist_key and item.checklist_key.strip().lower() == definition.key:
         return True
 
-    # Handle synonyms between project-type keys and common keys.
-    if definition.key in ("screens", "target_screens_or_assets") and item.checklist_key == "pages":
+    # Handle synonyms between project-type keys and common keys (never convert bare pages into app screens).
+    if definition.key == "target_screens_or_assets" and item.checklist_key == "pages":
         return True
     if definition.key == "design_deliverables" and item.category == RequirementCategory.DELIVERABLE:
         # Only count as covering design_deliverables if concrete format/artifact keywords appear.
@@ -258,12 +421,190 @@ def _item_covers_checklist_key(
     return False
 
 
+_EXTENDED_DOMAIN_ITEMS: dict[str, tuple[ChecklistItemDefinition, ...]] = {
+    "software": (
+        ChecklistItemDefinition(
+            key="software_modules_roles",
+            title="Core modules, user roles & workflows",
+            missing_summary="Required software modules, user roles, or core system workflows are not specified.",
+            question="Which core software modules, user roles (e.g., admin, staff, customer), and key workflows must be built?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Modules and role permissions define the primary software architecture and effort.",
+            keywords=("module", "modules", "role", "roles", "workflow", "workflows", "admin", "dashboard", "rbac", "permissions"),
+        ),
+        ChecklistItemDefinition(
+            key="software_integrations_security",
+            title="Integrations, security & testing standards",
+            missing_summary="External API integrations, security standards, or testing/deployment requirements are not specified.",
+            question="Which external APIs/systems must integrate, and what security, testing, and deployment environments are required?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Integration contracts and security/testing requirements govern architecture and release readiness.",
+            keywords=("api", "integration", "integrations", "sso", "oauth", "security", "audit", "encryption", "testing", "staging", "ci/cd"),
+        ),
+    ),
+    "ai_ml": (
+        ChecklistItemDefinition(
+            key="ml_dataset_metrics",
+            title="Training dataset, model inputs/outputs & evaluation metrics",
+            missing_summary="Dataset source/size, expected model outputs, or evaluation metrics (accuracy, F1, latency) are not specified.",
+            question="Where will the training/evaluation dataset come from, what exact model outputs are expected, and what target evaluation metrics define success?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Data availability and evaluation metrics determine ML feasibility and iteration effort.",
+            keywords=("dataset", "training data", "labelled", "labeled", "accuracy", "f1", "precision", "recall", "auc", "metric", "metrics", "benchmark", "ground truth"),
+        ),
+        ChecklistItemDefinition(
+            key="ml_deployment",
+            title="Model hosting, inference latency & deployment",
+            missing_summary="Model deployment target (cloud API, batch pipeline, on-device) and inference latency requirements are not specified.",
+            question="How will the model be deployed (REST API, batch job, edge/on-device), and what latency or hardware constraints apply?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Inference architecture and compute requirements affect cost and engineering scope.",
+            keywords=("inference", "latency", "gpu", "endpoint", "batch", "on-device", "hugging face", "docker", "sagemaker", "vertex"),
+        ),
+    ),
+    "cybersecurity": (
+        ChecklistItemDefinition(
+            key="security_scope_auth",
+            title="Systems in scope, threat model & testing authorisation",
+            missing_summary="Target systems in scope, threat model, or written testing authorisation are not specified.",
+            question="Which specific systems, domains, or repositories are in scope, and is formal written testing authorisation in place?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Security engagements require strict scope boundaries and explicit authorisation before testing.",
+            keywords=("scope", "target", "threat model", "authorisation", "authorization", "rules of engagement", "remediation", "compliance", "owasp"),
+        ),
+    ),
+    "iot_hardware": (
+        ChecklistItemDefinition(
+            key="iot_hardware_firmware",
+            title="Devices, sensors, connectivity, firmware & power",
+            missing_summary="Target sensors/microcontrollers, connectivity protocol, firmware scope, or power constraints are not specified.",
+            question="Which sensors or hardware boards are used, what connectivity (Wi-Fi, BLE, LoRa, MQTT) and power/battery limits apply, and is firmware included?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Hardware, connectivity, and power constraints dictate firmware architecture and field reliability.",
+            keywords=("sensor", "sensors", "esp32", "arduino", "raspberry pi", "firmware", "mqtt", "ble", "bluetooth", "lora", "wifi", "battery", "power", "voltage", "enclosure"),
+        ),
+    ),
+    "digital_marketing": (
+        ChecklistItemDefinition(
+            key="marketing_channels_kpis",
+            title="Target audience, campaign duration & KPIs",
+            missing_summary="Target audience, campaign duration, or success KPIs/reporting cadence are not specified.",
+            question="Who is the target audience, how long will the campaign run, and which KPIs (e.g., ROAS, CTR, CPL) define success?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Audience, duration, and KPIs determine creative deliverables and ad-spend allocation.",
+            keywords=("target audience", "demographic", "campaign duration", "campaign period", "kpi", "kpis", "roas", "ctr", "cpl", "reporting"),
+        ),
+    ),
+    "data_analytics": (
+        ChecklistItemDefinition(
+            key="analytics_sources_kpis",
+            title="Data sources, refresh cadence & KPI definitions",
+            missing_summary="Source databases/files, data refresh cadence, or exact KPI formulas are not specified.",
+            question="Which data sources will feed the analytics pipeline, how often must data refresh, and which KPIs/dashboards are needed?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Source schemas and KPI definitions drive ETL and dashboard design.",
+            keywords=("data source", "csv", "sql", "warehouse", "refresh", "etl", "kpi", "dashboard", "metrics", "power bi", "tableau"),
+        ),
+    ),
+    "ecommerce": (
+        ChecklistItemDefinition(
+            key="ecommerce_catalog_fulfillment",
+            title="Product catalog, checkout, taxes & shipping rules",
+            missing_summary="Catalog size, payment gateway, tax/GST rules, or shipping/fulfillment workflows are not specified.",
+            question="How many products/SKUs are included, which payment gateways are required, and what shipping, tax, and order-tracking rules apply?",
+            priority=QuestionPriority.SCOPE,
+            priority_reason="Catalog complexity and fulfillment rules drive checkout and inventory architecture.",
+            keywords=("sku", "catalog", "products", "cart", "checkout", "payment", "shipping", "delivery", "tax", "gst", "inventory"),
+        ),
+    ),
+}
+
+
+def get_dynamic_checklist(
+    project_type: ProjectType,
+    request_text: str = "",
+) -> tuple[list[ChecklistItemDefinition], list[str], list[str]]:
+    """
+    Build a domain-appropriate checklist dynamically from the client's request text
+    and selected project type, avoiding irrelevant fields (e.g. no website hosting
+    for AI/ML, IoT, Branding, or Marketing requests).
+
+    Returns (checklist_definitions, domain_keys, domain_labels).
+    """
+    if not request_text.strip():
+        defs = list(PROJECT_TYPE_CHECKLISTS[project_type])
+        domain_keys, domain_labels, _ = detect_domains_from_request("", project_type)
+        return defs, domain_keys, domain_labels
+
+    domain_keys, domain_labels, _ = detect_domains_from_request(request_text, project_type)
+
+    # Purely within one of the 3 classic project types -> preserve their refined checklists
+    if domain_keys == ["website"]:
+        return list(PROJECT_TYPE_CHECKLISTS[ProjectType.WEBSITE]), domain_keys, domain_labels
+    if domain_keys == ["mobile_app"]:
+        return list(PROJECT_TYPE_CHECKLISTS[ProjectType.MOBILE_APP]), domain_keys, domain_labels
+    if domain_keys == ["design_branding"]:
+        return list(PROJECT_TYPE_CHECKLISTS[ProjectType.DESIGN_PROJECT]), domain_keys, domain_labels
+
+    # Neutral general-project checklist when no domain is evidenced in the request
+    if domain_keys == ["general"]:
+        general_defs: list[ChecklistItemDefinition] = []
+        if re.search(r"\bpages?\b", request_text, re.IGNORECASE):
+            general_defs.append(
+                ChecklistItemDefinition(
+                    key="pages",
+                    title="Pages & deliverables structure",
+                    missing_summary="Exact page names or deliverable breakdown are missing.",
+                    question="Which specific pages or deliverable items should be included?",
+                    priority=QuestionPriority.SCOPE,
+                    priority_reason="Defines the concrete deliverable scope.",
+                    brief_field_label="Pages / Deliverables",
+                    keywords=("page", "pages", "home", "about", "contact", "products", "menu", "gallery", "section", "sections"),
+                )
+            )
+        for core_key in ("features", "constraints", "content", "deadline", "budget", "responsibilities", "definition_of_done"):
+            general_defs.append(_COMMON_CORE_ITEMS[core_key])
+        return general_defs, domain_keys, domain_labels
+
+    # Universal base + domain-relevant extensions (never inject irrelevant website/mobile/design fields)
+    definitions: list[ChecklistItemDefinition] = []
+    seen_keys: set[str] = set()
+
+    def _add(defn: ChecklistItemDefinition) -> None:
+        if defn.key not in seen_keys:
+            seen_keys.add(defn.key)
+            definitions.append(defn)
+
+    for dkey in domain_keys:
+        if dkey == "website":
+            for item in PROJECT_TYPE_CHECKLISTS[ProjectType.WEBSITE][:3]:  # pages, features, hosting_and_domain
+                _add(item)
+        elif dkey == "mobile_app":
+            for item in PROJECT_TYPE_CHECKLISTS[ProjectType.MOBILE_APP][:2]:  # platforms, screens
+                _add(item)
+            _add(PROJECT_TYPE_CHECKLISTS[ProjectType.MOBILE_APP][4])  # app_deployment
+        elif dkey == "design_branding":
+            for item in PROJECT_TYPE_CHECKLISTS[ProjectType.DESIGN_PROJECT][:3]:  # design_deliverables, target_screens_or_assets, brand_guidelines
+                _add(item)
+        elif dkey in _EXTENDED_DOMAIN_ITEMS:
+            for item in _EXTENDED_DOMAIN_ITEMS[dkey]:
+                _add(item)
+
+    # Universal core decisions common to any project
+    for core_key in ("features", "constraints", "content", "deadline", "budget", "responsibilities", "definition_of_done"):
+        _add(_COMMON_CORE_ITEMS[core_key])
+
+    return definitions, domain_keys, domain_labels
+
+
 def find_missing_checklist_items(
     project_type: ProjectType,
     verified_items: list[VerifiedRequirement],
+    request_text: str = "",
 ) -> list[ChecklistItemDefinition]:
     """
-    Compare verified Confirmed + Unclear items against the predefined decision checklist.
+    Compare verified Confirmed + Unclear items against the dynamic domain checklist
+    (or selected project-type checklist when `request_text` is empty).
     Only items with NO coverage are returned as Missing.
     (Needs Review items do NOT satisfy checklist coverage because their quotes are unverified.)
     """
@@ -271,11 +612,16 @@ def find_missing_checklist_items(
     active_items = [
         item
         for item in verified_items
-        if item.span is not None and item.status.value in ("Confirmed", "Unclear")
+        if item.span is not None and item.status.value in ("Confirmed", "Unclear", "Phased")
     ]
 
+    if request_text.strip():
+        checklist_defs, _, _ = get_dynamic_checklist(project_type, request_text)
+    else:
+        checklist_defs = list(get_checklist_for_project_type(project_type))
+
     missing: list[ChecklistItemDefinition] = []
-    for definition in get_checklist_for_project_type(project_type):
+    for definition in checklist_defs:
         covered = any(_item_covers_checklist_key(item, definition) for item in active_items)
         if not covered:
             missing.append(definition)

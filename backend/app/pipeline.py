@@ -4,6 +4,7 @@ from typing import Callable, Optional
 
 from app.checklists import find_missing_checklist_items
 from app.contradictions import detect_and_apply_contradictions
+from app.domains import detect_domains_from_request
 from app.generator import (
     build_brief_fields,
     build_client_questions,
@@ -151,10 +152,15 @@ def run_analysis_pipeline(
     confirmed = [i for i in verified_items if i.status == RequirementStatus.CONFIRMED]
     unclear = [i for i in verified_items if i.status == RequirementStatus.UNCLEAR]
     needs_review = [i for i in verified_items if i.status == RequirementStatus.NEEDS_REVIEW]
+    revised = [i for i in verified_items if i.status == RequirementStatus.REVISED]
+    phased = [i for i in verified_items if i.status == RequirementStatus.PHASED]
+
+    domain_keys, domain_labels, _ = detect_domains_from_request(original_request, project_type)
 
     missing_defs = find_missing_checklist_items(
         project_type=project_type,
-        verified_items=confirmed + unclear,
+        verified_items=confirmed + unclear + phased,
+        request_text=original_request,
     )
 
     missing_items = [
@@ -181,14 +187,19 @@ def run_analysis_pipeline(
         for idx, d in enumerate(missing_defs, start=1)
     ]
 
-    brief_fields = build_brief_fields(project_type=project_type, confirmed=confirmed)
-    deliverables = build_deliverables_checklist(confirmed=confirmed)
+    brief_fields = build_brief_fields(
+        project_type=project_type,
+        confirmed=confirmed,
+        phased=phased,
+        detected_domains=domain_keys,
+    )
+    deliverables = build_deliverables_checklist(confirmed=confirmed, phased=phased)
     questions = build_client_questions(
         unclear=unclear,
         missing_definitions=missing_defs,
         contradictions=contradictions,
     )
-    highlights = build_highlights(confirmed + unclear, contradictions, source_filter="original")
+    highlights = build_highlights(confirmed + unclear + phased, contradictions, source_filter="original")
 
     return AnalyzeResponse(
         original_request=original_request,
@@ -202,4 +213,8 @@ def run_analysis_pipeline(
         deliverables_checklist=deliverables,
         client_questions=questions,
         highlights=highlights,
+        revised=revised,
+        phased=phased,
+        detected_domains=domain_keys,
+        detected_project_type_label=" + ".join(domain_labels) if domain_labels else None,
     )

@@ -2,124 +2,172 @@
 
 **Clear on what was said. Honest about what was not.**
 
-BriefReady turns one vague client project request into a structured, editable project brief, deliverables checklist, and prioritised list of client questions—without presenting guesses or unverified AI claims as facts.
+BriefReady turns one vague client project request into a structured, evidence-verified project brief, deliverables checklist, and prioritised list of client questions—without presenting guesses or unverified AI claims as facts.
 
 ---
 
-## Core Capabilities Implemented
+## Official Problem Statement
+
+> "Build a system that turns vague project requests into clear briefs, highlighting confirmed requirements, missing details, and client questions."
+
+Core principle: **No quote, no Confirmed.**
+
+---
+
+## Key Features (Round 2 Baseline + Round 3 Improvements)
 
 1. **Original Request Preservation**: Displays the pasted client message verbatim with non-overlapping inline highlights (`Confirmed quote`, `Unclear / vague`, `Contradiction`).
-2. **Structured Requirement Extraction (`google-genai`)**: Proposes candidate deliverables, features, constraints, dates, budgets, responsibilities, and context from the pasted text treated strictly as untrusted data.
-3. **Three-Way Classification + `Needs Review` Quarantine**:
-   - **Confirmed**: Supported by a backend-verified exact substring quote and free of flagged vague terms or unresolved contradictions.
-   - **Unclear**: Supported by a verified quote containing subjective/vague wording (e.g., `modern`, `simple`, `quickly`, `as soon as possible`, `ASAP`, `affordable`, `professional`) or flagged by a contradiction.
-   - **Missing**: Derived deterministically by comparing verified items against a predefined decision checklist.
-   - **Needs Review**: Quarantine area for any AI-proposed item whose quote could not be verified verbatim in the source text (strictly excluded from Confirmed outputs).
-4. **Negation Protection**: Detects exclusion phrasing (`no`, `not`, `without`, `not required`, `avoid`, `do not include`, etc.) so excluded features (such as `"No online payment is required."`) are recorded as exclusions/constraints and never added to the deliverables checklist.
-5. **Editable Project Brief & Deliverables Checklist**: Generated strictly from verified `Confirmed` items; unresolved fields explicitly default to `"To be confirmed"`.
-6. **Prioritised Client Questions**: Ranked deterministically by impact (**1. Scope** → **2. Time and Cost** → **3. Style and Polish**), displaying the reason behind each priority and offering separate **Copy Brief & Checklist** and **Copy Client Questions** buttons.
-7. **Client Reply Loop (v1)**: Accepts a pasted client reply, verifies new quotes strictly against the reply, updates answered items with `[From client reply]` evidence, and keeps unanswered questions open.
-8. **Contradiction Flags (v1)**: Detects conflicting statements (such as `"three-page website"` vs. `"five separate pages"` or `"one page"` vs. `"separate menu page"`), shows both quotes, and blocks conflicting items from `Confirmed`.
-9. **Project-Type Checklists (v1)**: Tailored decision checklists for **Website**, **Mobile App**, and **Design Project**.
-10. **Failure-Safe Design**: Returns explicit HTTP errors (`400`/`429`/`502`/`503`/`504`) when input is invalid or Gemini fails—never fabricating a brief.
+2. **Universal Domain-Aware Briefing Engine (`domains.py` + `checklists.py`)**:
+   - Dynamically detects project domains from the client's request (**Website**, **Mobile App**, **Design & Branding**, **Software**, **AI/ML**, **Cybersecurity**, **Hardware/IoT**, **Digital Marketing**, **Data Analytics**, **E-Commerce**, or mixed domains) without forcing unfamiliar requests into rigid templates.
+   - **Website**: Purpose, Pages/Structure, Hosting & Domain, Features, Constraints, Content, Deadline, Budget, Responsibilities, Definition of Done.
+   - **Mobile App**: App Purpose & Target Users, Target Platforms (`iOS`/`Android`), Screens & User Flows, App Store / Play Store Deployment, App Features/Push/Offline, Permissions/Security/Integrations (zero website leakage).
+   - **Design & Branding**: Design Objective & Brand Context, Deliverables & Formats (kept separate from file formats like AI/PNG), Screens/Layouts/Dimensions, Colour/Typography/Brand Guidelines, Scope & Revisions, Tools & Constraints, Approval Workflow & Handover.
+   - **Extended Domains**: Generates relevant checklists for Software, AI/ML, Cybersecurity, Hardware/IoT, Digital Marketing, and Data Analytics without injecting irrelevant website/app/design questions.
+3. **Deterministic Evidence Verification & `Needs Review` Quarantine**:
+   - Every `Confirmed` or `Unclear` item must match a verbatim substring (or whitespace/smart-quote-normalized match) with exact `[start, end]` character offsets.
+   - Unmatched AI quotes are quarantined to **Needs Review** and excluded from the brief and deliverables.
+4. **Vague-Term & Operational Gap Detection**: Curated rules (`modern`, `mobile-friendly`, `simple`, `quickly`, `ASAP`, `affordable`, `professional`, etc.) plus operational clarification checks (payment gateway vs. QR, delivery/pickup rules, order confirmation channel).
+5. **Negation Protection**: Clause-level exclusion detection (`no`, `not`, `without`, `not required`, `avoid`, `do not include`) prevents excluded features from entering Deliverables.
+6. **Advanced Evidence-Verified Client Reply Loop (Improvement 2)**:
+   - Recognises explicit Definition of Done / completion criteria sentences while rejecting vague phrases like `"please proceed"`.
+   - Preserves complete dates including explicit years (`15 February 2027`) without inventing unstated years.
+   - Deduplicates equivalent budget/deadline entries and repeated replies while keeping evidence and `related_question` traceability.
+7. **Intelligent Contradiction Detection & Resolution (Improvement 3)**:
+   - Detects page-count mismatches, single-vs-separate page conflicts, pricing conflicts (`free` vs `mandatory subscription`), impossible launch windows (`before 15 Feb` vs `after 1 Mar`), and concrete feature inclusion-vs-exclusion conflicts.
+   - Prevents false positives between unrelated statements (such as `"online enquiry form"` and `"No online payment is required"`).
+8. **Failure-Safe Provider Routing & Explicit Demo Mode**:
+   - Returns explicit HTTP errors (`400`/`422`/`429`/`502`/`503`/`504`) without fabricating briefs; offers opt-in **DEMO MODE – SAMPLE DATA** when live providers are unavailable.
 
 ---
 
-## Technology Stack, APIs, Models & Libraries
+## Architecture & Directory Structure
+
+```text
+BriefReady/
+├── backend/
+│   ├── app/
+│   │   ├── main.py              # FastAPI routes (/health, /api/analyze, /api/reply), CORS, rate limit
+│   │   ├── config.py            # Pydantic Settings loading backend/.env safely
+│   │   ├── schemas.py           # Request/response & AI candidate Pydantic schemas
+│   │   ├── checklists.py        # ProjectTypeProfile & per-domain decision checklists
+│   │   ├── extractor.py         # Gemini (gemini-3.8-flash) structured JSON extractor
+│   │   ├── groq_extractor.py    # Optional Groq (openai/gpt-oss-20b) backup extractor
+│   │   ├── provider_router.py   # Deadline & recoverable fallback router
+│   │   ├── verifier.py          # Quote/span matching, Needs Review, DoD, year preservation, negation
+│   │   ├── vague_terms.py       # 33 curated vague-term rules
+│   │   ├── contradictions.py    # Deterministic + verified AI conflict detection & false-positive guard
+│   │   ├── generator.py         # Project-type brief fields, brief deduplication, deliverables, questions
+│   │   ├── pipeline.py          # 8-stage initial analysis orchestrator
+│   │   └── reply_processor.py   # Stateless Client Reply Loop orchestrator
+│   ├── tests/                   # 69 automated pytest tests
+│   ├── requirements.txt
+│   └── .env.example
+├── frontend/
+│   ├── public/                  # BriefReady SVG logo & favicon
+│   ├── src/
+│   │   ├── App.jsx              # Session state (browser memory only) & workflow coordination
+│   │   ├── api.js               # Fetch client with 75s timeout & Retry-After parsing
+│   │   └── components/          # Header, RequestForm, HighlightedOriginal, AlertsSection,
+│   │                            # ClassificationBoard, BriefAndChecklist, ClientQuestions,
+│   │                            # ClientReplyLoop, DemoModeBanner, Footer
+│   ├── package.json
+│   └── .env.example
+├── docs/                        # Architecture, testing, evaluation, limitations, AI disclosure
+├── render.yaml                  # Render Python web service config (free plan)
+├── vercel.json                  # Vercel static build & SPA rewrite config
+└── ROUND3_IMPLEMENTATION_REPORT.md
+```
+
+---
+
+## Technology Stack
 
 - **Frontend**: React 19, Vite 6, Tailwind CSS v4, `lucide-react`
 - **Backend**: Python 3.13, FastAPI, Pydantic v2, `pydantic-settings`, Uvicorn, `httpx`
-- **AI Model & SDK**: Google Gemini API via the official `google-genai` Python SDK (`gemini-3.8-flash` default, JSON Schema structured output with `thinking_level="low"` and `HttpRetryOptions(attempts=1)` so failed/rate-limited requests never auto-retry and burn quota); optional opt-in Groq backup (`openai/gpt-oss-20b` via `groq` SDK, disabled by default with `ENABLE_GROQ_FALLBACK=false`)
-- **Testing**: `pytest`, FastAPI `TestClient`, headless Google Chrome CDP verification
-- **Hosting Targets**: Vercel (frontend) & Render (backend)
-- **Data Persistence**: None — browser memory only, no database, no login, no permanent request storage
-
-See [docs/architecture.md](docs/architecture.md) and [docs/ai-disclosure.md](docs/ai-disclosure.md) for complete details.
+- **AI Providers**: Google Gemini (`gemini-3.8-flash` via `google-genai` SDK) primary; optional Groq (`openai/gpt-oss-20b` via `groq` SDK, `ENABLE_GROQ_FALLBACK=false` by default)
+- **Deployment**: Vercel (frontend) & Render (backend)
 
 ---
 
-## Local Setup & Installation
+## Local Setup & Startup
 
 ### Prerequisites
-- Python 3.11+ (verified on Python 3.13.3)
-- Node.js 20+ and npm (verified on Node v24.16.0 / npm 11.13.0)
-- A Google Gemini API key
+- Python 3.11+ (tested on Python 3.13.3)
+- Node.js 20+ and npm
+- A Google Gemini API key (and optional Groq API key)
 
-### 1. Backend Setup
+### 1. Backend Setup & Startup
 ```powershell
 python -m venv backend\.venv
 .\backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 copy backend\.env.example backend\.env
 ```
-Edit `backend\.env` and set your server-side `GEMINI_API_KEY` (never commit `backend\.env`).
+Edit `backend\.env` and add your server-side `GEMINI_API_KEY` (never commit `backend\.env`).
 
-Run the backend from the repository root:
+Start the backend from the project root:
 ```powershell
-.\backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --port 8000
+.\backend\.venv\Scripts\uvicorn.exe app.main:app --app-dir backend --reload --port 8000
 ```
 
-### 2. Frontend Setup
+### 2. Frontend Setup & Startup
 ```powershell
 npm --prefix frontend install
 npm --prefix frontend run dev
 ```
-Open `http://localhost:5173` in your browser.
+Open `http://localhost:5173`.
 
 ---
 
 ## Environment Variables
 
 ### Backend (`backend/.env`)
-| Variable | Default | Purpose |
-|---|---|---|
-| `GEMINI_API_KEY` | *(required)* | Server-side Gemini API key (never exposed to browser) |
-| `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model ID supporting structured JSON schema outputs |
-| `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed CORS origins |
-| `MAX_REQUEST_CHARS` | `8000` | Maximum allowed characters per pasted request or reply |
-| `MIN_REQUEST_CHARS` | `5` | Minimum required characters |
-| `LLM_TIMEOUT_SECONDS` | `60` | Per-provider extraction timeout in seconds |
-| `OVERALL_REQUEST_DEADLINE_SECONDS` | `68` | Total backend deadline across primary + optional backup (fits under frontend 75s timeout) |
-| `ENABLE_GROQ_FALLBACK` | `false` | Opt-in switch to allow Groq backup on recoverable Gemini errors (`429`/`502`/`503`/`504`) |
-| `GROQ_API_KEY` | *(optional)* | Server-side Groq API key (used only when `ENABLE_GROQ_FALLBACK=true`) |
-| `GROQ_MODEL` | `openai/gpt-oss-20b` | Experimental backup model on Groq |
-| `GROQ_REASONING_EFFORT` | `low` | Reasoning effort sent to Groq (`low`/`medium`/`high`) |
-| `RATE_LIMIT_PER_MINUTE` | `30` | In-memory per-IP requests/minute limit |
+- `GEMINI_API_KEY` *(required)* — Server-side Gemini API key (never exposed to browser)
+- `GEMINI_MODEL` — Default `gemini-3.8-flash`
+- `ALLOWED_ORIGINS` — Comma-separated CORS origins (default `http://localhost:5173,http://127.0.0.1:5173`)
+- `ENABLE_GROQ_FALLBACK` — Default `false` (`true` enables Groq backup on recoverable `429`/`502`/`503`/`504`)
+- `GROQ_API_KEY` *(optional)* — Server-side Groq API key
+- `GROQ_MODEL` — Default `openai/gpt-oss-20b`
+- `GROQ_REASONING_EFFORT` — Default `low`
+- `LLM_TIMEOUT_SECONDS` — Default `60`
+- `OVERALL_REQUEST_DEADLINE_SECONDS` — Default `68`
+- `MAX_REQUEST_CHARS` / `MIN_REQUEST_CHARS` — `8000` / `5`
+- `RATE_LIMIT_PER_MINUTE` — Default `30`
 
 ### Frontend (`frontend/.env`)
-| Variable | Default | Purpose |
-|---|---|---|
-| `VITE_API_BASE_URL` | *(empty in dev)* | Backend base URL for production (e.g. Render URL); empty uses Vite `/api` proxy |
+- `VITE_API_BASE_URL` — Backend URL in production (leave empty locally to use Vite `/api` proxy)
 
 ---
 
-## Testing Instructions
+## API Endpoints
 
-Run automated backend tests:
+- `GET /health` — Service health check (`{"status": "ok", "service": "briefready-api"}`)
+- `POST /api/analyze` — Accepts `{ "request_text": "...", "project_type": "website" | "mobile_app" | "design_project" }`, returns `AnalyzeResponse`
+- `POST /api/reply` — Accepts `ReplyRequest` (`original_request`, `project_type`, `client_reply`, previous state), returns `ReplyResponse`
+
+---
+
+## Testing & Build Commands
+
 ```powershell
+# Run all backend tests
 .\backend\.venv\Scripts\python.exe -m pytest backend\tests -v
-```
 
-Build the production frontend:
-```powershell
-npm --prefix frontend run build
+# Build production frontend
+npm.cmd --prefix frontend run build
 ```
-
-See [docs/testing.md](docs/testing.md) and [docs/evaluation.md](docs/evaluation.md) for actual test results and live Gemini evaluation records.
 
 ---
 
-## Known Limitations
+## Deployment (Render + Vercel)
 
-See [docs/limitations.md](docs/limitations.md) for current limitations (no saved history across browser refresh, deterministic contradiction coverage limited to counts/page structure/inclusion-exclusion plus AI-proposed conflicts, subtle negation edge cases, and external LLM dependency).
+1. **Render (Backend)**: Connect the GitHub repository using `render.yaml` (`rootDir: backend`, `startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT`, `plan: free`). Set `GEMINI_API_KEY` (and optional `GROQ_API_KEY` / `ENABLE_GROQ_FALLBACK`) and `ALLOWED_ORIGINS` (your Vercel URL) in Render's private Environment settings.
+2. **Vercel (Frontend)**: Connect the GitHub repository using `vercel.json`. Set `VITE_API_BASE_URL` to your Render backend URL and redeploy.
 
 ---
 
-## AI Assistance Disclosure & Individual Contribution
+## Security, Privacy & Known Limitations
 
-- **Hackathon Submission Details**: Team **CodeWarriors** (Individual — Sole Participant), **Sai Santhana Lakshmi S**, II Year Computer Science and Engineering, Easwari Engineering College, TryHackingMe Hackathon 2026.
-- **Individual Contribution**: Sole participant responsible for problem research, Round 1 proposal, product design, backend verification logic, frontend implementation, testing, deployment setup, and documentation.
-- **AI Assistance Disclosure**:
-  - **Claude** was used to help draft and structure the Round 1 proposal presentation.
-  - **Antigravity** (AI coding assistant) was used during Round 2 implementation, debugging, test authoring, and documentation drafting.
-  - **Gemini API (`gemini-3.8-flash`)** is used at runtime solely for candidate requirement extraction, with all quotes, classifications, briefs, checklists, and question rankings verified/generated deterministically by Python backend code.
-  - See [docs/ai-disclosure.md](docs/ai-disclosure.md) for full details.
+- **Server-Side Keys**: API keys live exclusively in `backend/.env` / Render environment variables and are never sent to the browser.
+- **Stateless Tab Session**: BriefReady has no database or user accounts; temporary session state is stored in browser `sessionStorage` (tab-scoped, 2-hour TTL, cleared on **Clear Session**). Refreshing the tab restores the active brief, while closing the tab or clearing session discards it.
+- **External AI Processing**: Submitted text is sent to Gemini (and Groq if fallback is enabled) for candidate extraction; BriefReady does not promise zero third-party retention.
+- **Known Limitations**: Subtle sarcasm or implicit exclusions without negation words can still be misread; Render free-tier instances experience ~30–60s cold starts after inactivity; external user-research studies have not yet been conducted.

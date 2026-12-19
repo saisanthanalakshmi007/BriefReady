@@ -14,12 +14,15 @@ class ProjectType(str, Enum):
 
 
 class RequirementStatus(str, Enum):
-    """Classification states including the Needs Review quarantine for unverified quotes."""
+    """Classification states including Needs Review, Contradiction, Revised, and Phased."""
 
     CONFIRMED = "Confirmed"
     UNCLEAR = "Unclear"
     MISSING = "Missing"
     NEEDS_REVIEW = "Needs Review"
+    CONTRADICTION = "Contradiction"
+    REVISED = "Revised"
+    PHASED = "Phased"
 
 
 class RequirementCategory(str, Enum):
@@ -109,6 +112,18 @@ class VerifiedRequirement(BaseModel):
     reason: str
     evidence_source: str = Field(default="original", description="'original', 'reply', or 'checklist'")
     clarification_question: Optional[str] = None
+    related_question: Optional[str] = Field(
+        default=None,
+        description="Clarification question resolved by this requirement (for reply-loop traceability).",
+    )
+    previous_quote: Optional[str] = Field(
+        default=None,
+        description="Previous statement preserved when a requirement is marked Revised.",
+    )
+    phase_label: Optional[str] = Field(
+        default=None,
+        description="Sequence or milestone label when a requirement is marked Phased.",
+    )
 
 
 class ContradictionFlag(BaseModel):
@@ -176,6 +191,10 @@ class AnalyzeResponse(BaseModel):
     deliverables_checklist: list[ChecklistDeliverable]
     client_questions: list[ClientQuestion]
     highlights: list[dict] = Field(default_factory=list)
+    revised: list[VerifiedRequirement] = Field(default_factory=list)
+    phased: list[VerifiedRequirement] = Field(default_factory=list)
+    detected_domains: list[str] = Field(default_factory=list)
+    detected_project_type_label: Optional[str] = None
 
 
 class ReplyRequest(BaseModel):
@@ -189,6 +208,8 @@ class ReplyRequest(BaseModel):
     previous_missing: list[VerifiedRequirement] = Field(default_factory=list)
     previous_needs_review: list[VerifiedRequirement] = Field(default_factory=list)
     previous_contradictions: list[ContradictionFlag] = Field(default_factory=list)
+    previous_revised: list[VerifiedRequirement] = Field(default_factory=list)
+    previous_phased: list[VerifiedRequirement] = Field(default_factory=list)
 
 
 class ReplyResponse(AnalyzeResponse):

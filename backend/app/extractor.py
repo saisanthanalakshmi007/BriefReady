@@ -16,7 +16,9 @@ from google.genai import errors as genai_errors
 from google.genai import types
 from pydantic import ValidationError
 
+from app.checklists import get_dynamic_checklist, get_project_type_profile
 from app.config import Settings, get_settings
+from app.domains import detect_domains_from_request
 from app.schemas import CandidateExtractionResponse, ProjectType
 
 logger = logging.getLogger(__name__)
@@ -66,8 +68,8 @@ CRITICAL RULES:
 5. Negation protection: If the client says something is NOT wanted (e.g., "no online payment", "without login", "avoid external integrations"), set `is_exclusion: true`, `category: "exclusion"`, and `quote` to the full negative phrase (e.g., "No online payment is required").
 6. Set `checklist_key` when an item addresses one of:
    - Website: `pages`, `features`, `hosting_and_domain`, `constraints`, `content`, `deadline`, `budget`, `responsibilities`, `definition_of_done`
-   - Mobile App: `platforms`, `screens`, `features`, `constraints`, `content`, `deadline`, `budget`, `responsibilities`, `definition_of_done`
-   - Design Project: `design_deliverables`, `target_screens_or_assets`, `features`, `constraints`, `content`, `deadline`, `budget`, `responsibilities`, `definition_of_done`
+   - Mobile App: `platforms`, `screens`, `features`, `constraints`, `app_deployment`, `content`, `deadline`, `budget`, `responsibilities`, `definition_of_done`
+   - Design Project: `design_deliverables`, `target_screens_or_assets`, `brand_guidelines`, `features`, `constraints`, `content`, `deadline`, `budget`, `responsibilities`, `definition_of_done`
    Use null if it is general project context (e.g., business type like "for my bakery" -> category `"context"`).
    NEVER set `checklist_key` to `"definition_of_done"` unless the client explicitly states acceptance criteria, sign-off conditions, or completion rules.
 7. Split combined statements when helpful so concrete facts and vague words are separated (for example, in "modern website for my bakery as soon as possible": extract `"website"` as deliverable confirmed, `"for my bakery"` as context confirmed, `"modern"` as style unclear, `"as soon as possible"` as date unclear).
@@ -82,7 +84,7 @@ Rules:
 2. Every item MUST have an exact verbatim `quote` copied from <client_reply>.
 3. Do NOT repeat old requirements unless the client reply directly answers, refines, or excludes them.
 4. Use `proposed_status`: `"confirmed"` for concrete answers, `"unclear"` if the reply itself uses vague terms (like "soon", "modern", "affordable").
-5. Map each item to its `checklist_key` (`pages`, `hosting_and_domain`, `platforms`, `screens`, `design_deliverables`, `target_screens_or_assets`, `features`, `constraints`, `content`, `deadline`, `budget`, `responsibilities`, `definition_of_done`) whenever applicable. Only use `definition_of_done` if explicit acceptance/sign-off criteria are stated.
+5. Map each item to its `checklist_key` (`pages`, `hosting_and_domain`, `platforms`, `screens`, `app_deployment`, `design_deliverables`, `target_screens_or_assets`, `brand_guidelines`, `features`, `constraints`, `content`, `deadline`, `budget`, `responsibilities`, `definition_of_done`) whenever applicable. Only use `definition_of_done` if explicit acceptance/sign-off criteria are stated.
 6. Set `is_exclusion: true` and `category: "exclusion"` when the reply says something is NOT needed.
 """.strip()
 
@@ -343,6 +345,11 @@ def _call_gemini_structured(
                 "Gemini model is temporarily busy (503 UNAVAILABLE). Please try again in a few seconds.",
                 status_code=503,
             ) from exc
+        if exc.code == 504:
+            raise ExtractorError(
+                "Gemini API request timed out (504 DEADLINE_EXCEEDED). Please try again in a few seconds.",
+                status_code=504,
+            ) from exc
         if exc.code in (401, 403):
             raise ExtractorAuthError(
                 "Gemini API rejected server authentication/permissions. Verify GEMINI_API_KEY in backend/.env."
@@ -385,8 +392,16 @@ def extract_candidates(
 ) -> CandidateExtractionResponse:
     """Extract candidate requirements and contradictions from an initial client request."""
     cfg = settings or get_settings()
+    profile = get_project_type_profile(project_type)
+    dynamic_defs, _, domain_labels = get_dynamic_checklist(project_type, request_text)
+    _, _, domain_guidance = detect_domains_from_request(request_text, project_type)
+    allowed_keys = ", ".join(dict.fromkeys([*profile.allowed_checklist_keys, *(d.key for d in dynamic_defs)]))
+    focus_note = domain_guidance or profile.extraction_focus
     prompt = (
-        f"Project type selected by user: {project_type.value}\n\n"
+        f"Project type selected by user: {project_type.value} ({profile.display_name})\n"
+        f"Detected domain(s): {', '.join(domain_labels)}\n"
+        f"Domain focus: {focus_note}\n"
+        f"Allowed checklist_key values: {allowed_keys}, or null\n\n"
         f"<client_request>\n{request_text}\n</client_request>"
     )
     return _call_gemini_structured(
@@ -405,9 +420,13 @@ def extract_reply_candidates(
 ) -> CandidateExtractionResponse:
     """Extract candidate updates strictly from a pasted client reply."""
     cfg = settings or get_settings()
+    profile = get_project_type_profile(project_type)
+    allowed_keys = ", ".join(profile.allowed_checklist_keys)
     topics_block = "\n".join(f"- {topic}" for topic in open_topics) or "- General clarification"
     prompt = (
-        f"Project type: {project_type.value}\n"
+        f"Project type: {project_type.value} ({profile.display_name})\n"
+        f"Domain focus: {profile.extraction_focus}\n"
+        f"Allowed checklist_key values: {allowed_keys}, or null\n"
         f"Previously unresolved topics:\n{topics_block}\n\n"
         f"Original request (for context only — DO NOT quote from this):\n"
         f"<original_context>\n{original_request}\n</original_context>\n\n"
